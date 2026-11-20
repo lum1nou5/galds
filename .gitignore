@@ -1,0 +1,16 @@
+node_modules
+dist
+state
+.DS_Store
+._*
+
+# Secrets and personal details stay on the Mac
+.env
+*.env
+secrets.env
+CLAUDE.local.md
+*.local.md
+
+# Old one-off outputs (the live ones are written to state/groceries)
+/rimi-cart-report.md
+/rimi-list.txt

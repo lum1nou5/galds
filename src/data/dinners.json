@@ -1,0 +1,800 @@
+[
+  {
+    "id": "traybake",
+    "name": "Chicken & root vegetable tray bake",
+    "time": 45,
+    "veg": false,
+    "batch": false,
+    "protein": "~34 g",
+    "tags": ["oven", "one tray"],
+    "ingredients": [
+      { "n": "Chicken breast", "q": 250, "u": "g", "c": "Meat & poultry" },
+      { "n": "Potatoes", "q": 400, "u": "g", "c": "Produce" },
+      { "n": "Carrots", "q": 300, "u": "g", "c": "Produce" },
+      { "n": "Red onion", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Garlic", "q": 3, "u": "cloves", "c": "Produce" },
+      { "n": "Olive oil", "q": 3, "u": "tbsp", "c": "Pantry" },
+      { "n": "Dried thyme", "q": 1, "u": "tsp", "c": "Pantry" }
+    ],
+    "steps": [
+      "Heat oven to 200°C. Chop vegetables into chunks.",
+      "Toss vegetables with oil and thyme on one tray; roast 20 min.",
+      "Add chicken breast chunks tossed in oil and thyme; roast 20 min more until cooked through and golden."
+    ]
+  },
+  {
+    "id": "stroganoff",
+    "name": "Ground beef stroganoff with rice",
+    "time": 35,
+    "veg": false,
+    "batch": false,
+    "protein": "~35 g",
+    "tags": ["comfort"],
+    "ingredients": [
+      { "n": "Beef mince", "q": 250, "u": "g", "c": "Meat & poultry" },
+      { "n": "Mushrooms", "q": 250, "u": "g", "c": "Produce" },
+      { "n": "Onion", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Sour cream", "q": 150, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Rice", "q": 140, "u": "g", "c": "Pantry" },
+      { "n": "Butter", "q": 20, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Sweet paprika", "q": 1, "u": "tsp", "c": "Pantry" }
+    ],
+    "steps": [
+      "Cook rice. Brown the mince hard in butter, breaking it up; set aside.",
+      "Soften onion and mushrooms in the pan, add paprika.",
+      "Return the beef, stir in sour cream, simmer 5 min."
+    ]
+  },
+  {
+    "id": "tomatopasta",
+    "name": "Tomato & basil pasta",
+    "time": 25,
+    "veg": true,
+    "batch": false,
+    "protein": "~15 g",
+    "tags": ["quick", "vegetarian"],
+    "ingredients": [
+      { "n": "Spaghetti", "q": 160, "u": "g", "c": "Pantry" },
+      { "n": "Canned tomatoes", "q": 400, "u": "g", "c": "Pantry" },
+      { "n": "Garlic", "q": 3, "u": "cloves", "c": "Produce" },
+      { "n": "Fresh basil", "q": 1, "u": "bunch", "c": "Produce" },
+      { "n": "Parmesan", "q": 30, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Olive oil", "q": 3, "u": "tbsp", "c": "Pantry" }
+    ],
+    "steps": [
+      "Boil pasta. Fry garlic gently in oil, add tomatoes, simmer 10 min.",
+      "Toss pasta through with a splash of pasta water.",
+      "Finish with basil and parmesan."
+    ]
+  },
+  {
+    "id": "barley",
+    "name": "Mushroom & pearl barley risotto",
+    "time": 40,
+    "veg": true,
+    "batch": false,
+    "protein": "~16 g",
+    "tags": ["vegetarian", "Latvian pantry"],
+    "ingredients": [
+      { "n": "Pearl barley (grūbas)", "q": 140, "u": "g", "c": "Pantry" },
+      { "n": "Mushrooms", "q": 300, "u": "g", "c": "Produce" },
+      { "n": "Onion", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Garlic", "q": 2, "u": "cloves", "c": "Produce" },
+      { "n": "Butter", "q": 20, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Vegetable stock cube", "q": 1, "u": "pcs", "c": "Pantry" },
+      { "n": "Parmesan", "q": 30, "u": "g", "c": "Dairy & eggs" }
+    ],
+    "steps": [
+      "Soften onion and garlic in butter, add barley, then stock by ladlefuls.",
+      "Fry mushrooms separately until deep brown, fold in near the end.",
+      "Finish with butter and parmesan."
+    ]
+  },
+  {
+    "id": "schnitzel",
+    "name": "Chicken schnitzel with cucumber-dill salad",
+    "time": 30,
+    "veg": false,
+    "batch": false,
+    "protein": "~43 g",
+    "tags": ["classic"],
+    "ingredients": [
+      { "n": "Chicken breast", "q": 250, "u": "g", "c": "Meat & poultry" },
+      { "n": "Breadcrumbs", "q": 60, "u": "g", "c": "Pantry" },
+      { "n": "Eggs", "q": 1, "u": "pcs", "c": "Dairy & eggs" },
+      { "n": "Flour", "q": 30, "u": "g", "c": "Pantry" },
+      { "n": "Cucumber", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Fresh dill", "q": 1, "u": "bunch", "c": "Produce" },
+      { "n": "Sour cream", "q": 100, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Potatoes", "q": 400, "u": "g", "c": "Produce" }
+    ],
+    "steps": [
+      "Boil potatoes. Slice the breasts in half horizontally and pound thin; coat in flour, egg, crumbs.",
+      "Shallow-fry 3 min per side until golden and cooked through.",
+      "Mix cucumber with dill and sour cream."
+    ]
+  },
+  {
+    "id": "lentilsoup",
+    "name": "Red lentil soup with rye bread",
+    "time": 30,
+    "veg": true,
+    "batch": true,
+    "protein": "~31 g",
+    "tags": ["quick", "vegetarian"],
+    "ingredients": [
+      { "n": "Red lentils", "q": 200, "u": "g", "c": "Pantry" },
+      { "n": "Carrots", "q": 200, "u": "g", "c": "Produce" },
+      { "n": "Onion", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Garlic", "q": 2, "u": "cloves", "c": "Produce" },
+      { "n": "Ground cumin", "q": 1, "u": "tsp", "c": "Pantry" },
+      { "n": "Canned tomatoes", "q": 400, "u": "g", "c": "Pantry" },
+      { "n": "Rye bread (rupjmaize)", "q": 4, "u": "slices", "c": "Bakery" }
+    ],
+    "steps": [
+      "Soften onion, carrot, garlic; add cumin.",
+      "Add lentils, tomatoes, 800 ml water; simmer 20 min.",
+      "Blend roughly or leave chunky. Serve with rye bread."
+    ]
+  },
+  {
+    "id": "curry",
+    "name": "Chicken curry with rice",
+    "time": 35,
+    "veg": false,
+    "batch": true,
+    "protein": "~38 g",
+    "tags": ["one pot"],
+    "ingredients": [
+      { "n": "Chicken breast", "q": 250, "u": "g", "c": "Meat & poultry" },
+      { "n": "Curry paste", "q": 3, "u": "tbsp", "c": "Pantry" },
+      { "n": "Coconut milk", "q": 400, "u": "ml", "c": "Pantry" },
+      { "n": "Onion", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Bell pepper", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Rice", "q": 140, "u": "g", "c": "Pantry" }
+    ],
+    "steps": [
+      "Cook rice. Brown chicken pieces, set aside.",
+      "Fry onion and pepper, add curry paste, then coconut milk.",
+      "Return chicken, simmer 10 min."
+    ]
+  },
+  {
+    "id": "halloumi",
+    "name": "Halloumi & roasted vegetable couscous",
+    "time": 30,
+    "veg": true,
+    "batch": false,
+    "protein": "~32 g",
+    "tags": ["vegetarian", "light"],
+    "ingredients": [
+      { "n": "Halloumi", "q": 225, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Courgette", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Bell pepper", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Cherry tomatoes", "q": 250, "u": "g", "c": "Produce" },
+      { "n": "Couscous", "q": 120, "u": "g", "c": "Pantry" },
+      { "n": "Lemon", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Olive oil", "q": 3, "u": "tbsp", "c": "Pantry" }
+    ],
+    "steps": [
+      "Roast chopped vegetables at 210°C for 20 min.",
+      "Soak couscous; fluff with lemon and oil.",
+      "Pan-fry halloumi until golden; serve on top."
+    ]
+  },
+  {
+    "id": "meatballs",
+    "name": "Meatballs in tomato sauce with pasta",
+    "time": 40,
+    "veg": false,
+    "batch": true,
+    "protein": "~45 g",
+    "tags": ["comfort"],
+    "ingredients": [
+      { "n": "Beef mince", "q": 250, "u": "g", "c": "Meat & poultry" },
+      { "n": "Eggs", "q": 1, "u": "pcs", "c": "Dairy & eggs" },
+      { "n": "Breadcrumbs", "q": 50, "u": "g", "c": "Pantry" },
+      { "n": "Onion", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Canned tomatoes", "q": 400, "u": "g", "c": "Pantry" },
+      { "n": "Pasta", "q": 160, "u": "g", "c": "Pantry" },
+      { "n": "Parmesan", "q": 30, "u": "g", "c": "Dairy & eggs" }
+    ],
+    "steps": [
+      "Mix mince with egg, crumbs, grated onion; roll into balls.",
+      "Brown, add tomatoes, simmer 15 min.",
+      "Boil pasta, combine, top with parmesan."
+    ]
+  },
+  {
+    "id": "pankukas",
+    "name": "Potato pancakes with sour cream",
+    "time": 30,
+    "veg": true,
+    "batch": false,
+    "protein": "~13 g",
+    "tags": ["vegetarian", "Latvian classic"],
+    "ingredients": [
+      { "n": "Potatoes", "q": 600, "u": "g", "c": "Produce" },
+      { "n": "Eggs", "q": 1, "u": "pcs", "c": "Dairy & eggs" },
+      { "n": "Flour", "q": 50, "u": "g", "c": "Pantry" },
+      { "n": "Onion", "q": 0.5, "u": "pcs", "c": "Produce" },
+      { "n": "Sour cream", "q": 100, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Fresh dill", "q": 1, "u": "bunch", "c": "Produce" }
+    ],
+    "steps": [
+      "Grate potatoes and onion, squeeze dry, mix with egg and flour.",
+      "Fry spoonfuls until crisp on both sides.",
+      "Serve with sour cream and dill."
+    ]
+  },
+  {
+    "id": "caesar",
+    "name": "Warm chicken caesar salad",
+    "time": 20,
+    "veg": false,
+    "batch": false,
+    "protein": "~33 g",
+    "tags": ["quick", "light"],
+    "ingredients": [
+      { "n": "Chicken breast", "q": 220, "u": "g", "c": "Meat & poultry" },
+      { "n": "Romaine lettuce", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "White bread", "q": 2, "u": "slices", "c": "Bakery" },
+      { "n": "Parmesan", "q": 30, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Caesar dressing", "q": 4, "u": "tbsp", "c": "Pantry" }
+    ],
+    "steps": [
+      "Pan-fry seasoned chicken, rest, slice.",
+      "Toast cubed bread for croutons.",
+      "Toss lettuce with dressing, top with everything."
+    ]
+  },
+  {
+    "id": "griki",
+    "name": "Buckwheat with mushrooms & fried egg",
+    "time": 25,
+    "veg": true,
+    "batch": false,
+    "protein": "~19 g",
+    "tags": ["quick", "vegetarian", "Latvian classic"],
+    "ingredients": [
+      { "n": "Buckwheat (griķi)", "q": 140, "u": "g", "c": "Pantry" },
+      { "n": "Mushrooms", "q": 250, "u": "g", "c": "Produce" },
+      { "n": "Onion", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Eggs", "q": 2, "u": "pcs", "c": "Dairy & eggs" },
+      { "n": "Butter", "q": 20, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Fresh dill", "q": 1, "u": "bunch", "c": "Produce" }
+    ],
+    "steps": [
+      "Simmer buckwheat until tender.",
+      "Fry onion and mushrooms in butter; fold in.",
+      "Top with a fried egg and dill."
+    ]
+  },
+  {
+    "id": "chili",
+    "name": "Chili con carne with rice",
+    "time": 45,
+    "veg": false,
+    "batch": true,
+    "protein": "~43 g",
+    "tags": ["batch-friendly"],
+    "ingredients": [
+      { "n": "Beef mince", "q": 250, "u": "g", "c": "Meat & poultry" },
+      { "n": "Kidney beans", "q": 400, "u": "g", "c": "Pantry" },
+      { "n": "Canned tomatoes", "q": 400, "u": "g", "c": "Pantry" },
+      { "n": "Onion", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Garlic", "q": 2, "u": "cloves", "c": "Produce" },
+      { "n": "Chili powder", "q": 2, "u": "tsp", "c": "Pantry" },
+      { "n": "Rice", "q": 140, "u": "g", "c": "Pantry" }
+    ],
+    "steps": [
+      "Brown mince with onion and garlic; add chili powder.",
+      "Add tomatoes and beans, simmer 25 min.",
+      "Serve over rice. Better the next day."
+    ]
+  },
+  {
+    "id": "gnocchi",
+    "name": "Creamy spinach gnocchi",
+    "time": 20,
+    "veg": true,
+    "batch": false,
+    "protein": "~18 g",
+    "tags": ["quick", "vegetarian"],
+    "ingredients": [
+      { "n": "Gnocchi", "q": 400, "u": "g", "c": "Pantry" },
+      { "n": "Fresh spinach", "q": 200, "u": "g", "c": "Produce" },
+      { "n": "Cooking cream", "q": 200, "u": "ml", "c": "Dairy & eggs" },
+      { "n": "Garlic", "q": 2, "u": "cloves", "c": "Produce" },
+      { "n": "Parmesan", "q": 30, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Nutmeg", "q": 0.25, "u": "tsp", "c": "Pantry" }
+    ],
+    "steps": [
+      "Boil gnocchi until they float.",
+      "Warm cream with garlic, wilt in spinach, season.",
+      "Toss through, finish with parmesan."
+    ]
+  },
+  {
+    "id": "bolognese",
+    "name": "Beef bolognese with tagliatelle",
+    "time": 50,
+    "veg": false,
+    "batch": true,
+    "protein": "~39 g",
+    "tags": ["batch-friendly", "comfort"],
+    "ingredients": [
+      { "n": "Beef mince", "q": 250, "u": "g", "c": "Meat & poultry" },
+      { "n": "Canned tomatoes", "q": 400, "u": "g", "c": "Pantry" },
+      { "n": "Carrots", "q": 150, "u": "g", "c": "Produce" },
+      { "n": "Celery", "q": 1, "u": "stalks", "c": "Produce" },
+      { "n": "Onion", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Tomato paste", "q": 2, "u": "tbsp", "c": "Pantry" },
+      { "n": "Tagliatelle", "q": 160, "u": "g", "c": "Pantry" },
+      { "n": "Parmesan", "q": 30, "u": "g", "c": "Dairy & eggs" }
+    ],
+    "steps": [
+      "Soften finely chopped onion, carrot, celery.",
+      "Brown mince, add paste and tomatoes, simmer 30+ min.",
+      "Boil pasta fresh each night; sauce keeps 3 days."
+    ]
+  },
+  {
+    "id": "goulash",
+    "name": "Ground beef & potato goulash",
+    "time": 45,
+    "veg": false,
+    "batch": true,
+    "protein": "~29 g",
+    "tags": ["batch-friendly", "one pot"],
+    "ingredients": [
+      { "n": "Beef mince", "q": 250, "u": "g", "c": "Meat & poultry" },
+      { "n": "Potatoes", "q": 400, "u": "g", "c": "Produce" },
+      { "n": "Onion", "q": 2, "u": "pcs", "c": "Produce" },
+      { "n": "Bell pepper", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Sweet paprika", "q": 6, "u": "tsp", "c": "Pantry" },
+      { "n": "Canned tomatoes", "q": 400, "u": "g", "c": "Pantry" },
+      { "n": "Sour cream", "q": 100, "u": "g", "c": "Dairy & eggs" }
+    ],
+    "steps": [
+      "Brown the mince, then soften onions generously; add paprika off the heat.",
+      "Add tomatoes and water just to cover; simmer 15 min.",
+      "Add diced potatoes and simmer 20 min until tender. Serve with sour cream."
+    ]
+  },
+  {
+    "id": "chickensoup",
+    "name": "Chicken noodle soup",
+    "time": 45,
+    "veg": false,
+    "batch": true,
+    "protein": "~36 g",
+    "tags": ["batch-friendly", "light"],
+    "ingredients": [
+      { "n": "Chicken breast", "q": 200, "u": "g", "c": "Meat & poultry" },
+      { "n": "Carrots", "q": 200, "u": "g", "c": "Produce" },
+      { "n": "Celery", "q": 2, "u": "stalks", "c": "Produce" },
+      { "n": "Onion", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Soup noodles", "q": 100, "u": "g", "c": "Pantry" },
+      { "n": "Fresh dill", "q": 1, "u": "bunch", "c": "Produce" },
+      { "n": "Rye bread (rupjmaize)", "q": 4, "u": "slices", "c": "Bakery" }
+    ],
+    "steps": [
+      "Simmer the vegetables in 1.5 l water for 15 min, then poach the whole chicken breasts in it for 15 min.",
+      "Lift out the chicken, shred it and return it; season well.",
+      "Cook noodles in the soup just before serving; finish with dill."
+    ]
+  },
+  {
+    "id": "stuffedpeppers",
+    "name": "Stuffed peppers with beef & rice",
+    "time": 55,
+    "veg": false,
+    "batch": true,
+    "protein": "~29 g",
+    "tags": ["batch-friendly", "oven"],
+    "ingredients": [
+      { "n": "Bell pepper", "q": 4, "u": "pcs", "c": "Produce" },
+      { "n": "Beef mince", "q": 250, "u": "g", "c": "Meat & poultry" },
+      { "n": "Rice", "q": 100, "u": "g", "c": "Pantry" },
+      { "n": "Onion", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Canned tomatoes", "q": 400, "u": "g", "c": "Pantry" },
+      { "n": "Sour cream", "q": 100, "u": "g", "c": "Dairy & eggs" }
+    ],
+    "steps": [
+      "Mix mince with par-cooked rice and onion; stuff halved peppers.",
+      "Nestle in a dish with tomatoes, cover with foil.",
+      "Bake 45 min at 190°C. Serve with sour cream."
+    ]
+  },
+  {
+    "id": "fajita",
+    "name": "Chicken fajita bowls",
+    "time": 30,
+    "veg": false,
+    "batch": false,
+    "protein": "~35 g",
+    "tags": ["quick"],
+    "ingredients": [
+      { "n": "Chicken breast", "q": 250, "u": "g", "c": "Meat & poultry" },
+      { "n": "Bell pepper", "q": 2, "u": "pcs", "c": "Produce" },
+      { "n": "Red onion", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Fajita seasoning", "q": 1, "u": "sachet", "c": "Pantry" },
+      { "n": "Rice", "q": 140, "u": "g", "c": "Pantry" },
+      { "n": "Sour cream", "q": 100, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Lime", "q": 1, "u": "pcs", "c": "Produce" }
+    ],
+    "steps": [
+      "Cook rice. Sear seasoned chicken strips hard.",
+      "Char peppers and onion in the same pan.",
+      "Build bowls with sour cream and lime."
+    ]
+  },
+  {
+    "id": "stirfry",
+    "name": "Chicken & vegetable noodle stir-fry",
+    "time": 25,
+    "veg": false,
+    "batch": false,
+    "protein": "~41 g",
+    "tags": ["quick"],
+    "ingredients": [
+      { "n": "Chicken breast", "q": 230, "u": "g", "c": "Meat & poultry" },
+      { "n": "Egg noodles", "q": 160, "u": "g", "c": "Pantry" },
+      { "n": "Broccoli", "q": 300, "u": "g", "c": "Produce" },
+      { "n": "Carrots", "q": 150, "u": "g", "c": "Produce" },
+      { "n": "Soy sauce", "q": 4, "u": "tbsp", "c": "Pantry" },
+      { "n": "Garlic", "q": 3, "u": "cloves", "c": "Produce" },
+      { "n": "Fresh ginger", "q": 20, "u": "g", "c": "Produce" }
+    ],
+    "steps": [
+      "Boil noodles. Cut chicken into thin strips and sear hot and fast until cooked.",
+      "Stir-fry vegetables with garlic and ginger.",
+      "Toss everything with soy and a splash of noodle water."
+    ]
+  },
+  {
+    "id": "lazycabbage",
+    "name": "Lazy cabbage rolls stew with turkey",
+    "time": 50,
+    "veg": false,
+    "batch": true,
+    "protein": "~33 g",
+    "tags": ["batch-friendly", "Latvian classic"],
+    "ingredients": [
+      { "n": "Turkey mince", "q": 250, "u": "g", "c": "Meat & poultry" },
+      { "n": "White cabbage", "q": 500, "u": "g", "c": "Produce" },
+      { "n": "Rice", "q": 100, "u": "g", "c": "Pantry" },
+      { "n": "Onion", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Canned tomatoes", "q": 400, "u": "g", "c": "Pantry" },
+      { "n": "Sour cream", "q": 100, "u": "g", "c": "Dairy & eggs" }
+    ],
+    "steps": [
+      "Brown mince with onion; add shredded cabbage until it slumps.",
+      "Stir in rice and tomatoes plus a cup of water.",
+      "Simmer covered 25 min. Serve with sour cream."
+    ]
+  },
+  {
+    "id": "chickpeacurry",
+    "name": "Chickpea & spinach curry",
+    "time": 30,
+    "veg": true,
+    "batch": true,
+    "protein": "~25 g",
+    "tags": ["quick", "vegetarian", "batch-friendly"],
+    "ingredients": [
+      { "n": "Canned chickpeas", "q": 400, "u": "g", "c": "Pantry" },
+      { "n": "Fresh spinach", "q": 150, "u": "g", "c": "Produce" },
+      { "n": "Coconut milk", "q": 400, "u": "ml", "c": "Pantry" },
+      { "n": "Curry paste", "q": 3, "u": "tbsp", "c": "Pantry" },
+      { "n": "Onion", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Rice", "q": 140, "u": "g", "c": "Pantry" }
+    ],
+    "steps": [
+      "Fry onion, add curry paste for 1 min.",
+      "Add chickpeas and coconut milk; simmer 15 min.",
+      "Wilt in spinach. Serve over rice."
+    ]
+  },
+  {
+    "id": "quesadilla",
+    "name": "Chicken & cheese quesadillas with salad",
+    "time": 25,
+    "veg": false,
+    "batch": false,
+    "protein": "~46 g",
+    "tags": ["quick"],
+    "ingredients": [
+      { "n": "Tortilla wraps", "q": 4, "u": "pcs", "c": "Bakery" },
+      { "n": "Chicken breast", "q": 220, "u": "g", "c": "Meat & poultry" },
+      { "n": "Grated cheese", "q": 80, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Bell pepper", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Cherry tomatoes", "q": 250, "u": "g", "c": "Produce" },
+      { "n": "Sour cream", "q": 100, "u": "g", "c": "Dairy & eggs" }
+    ],
+    "steps": [
+      "Cook and shred seasoned chicken with pepper strips.",
+      "Fill tortillas with chicken and cheese; toast until crisp.",
+      "Serve with tomato salad and sour cream."
+    ]
+  },
+  {
+    "id": "frittata",
+    "name": "Potato & vegetable frittata",
+    "time": 30,
+    "veg": true,
+    "batch": false,
+    "protein": "~24 g",
+    "tags": ["vegetarian", "light"],
+    "ingredients": [
+      { "n": "Eggs", "q": 4, "u": "pcs", "c": "Dairy & eggs" },
+      { "n": "Potatoes", "q": 350, "u": "g", "c": "Produce" },
+      { "n": "Courgette", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Onion", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Grated cheese", "q": 60, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Fresh dill", "q": 1, "u": "bunch", "c": "Produce" }
+    ],
+    "steps": [
+      "Fry sliced boiled potatoes with onion and courgette.",
+      "Pour over beaten eggs with cheese and dill.",
+      "Cook low, finish under the grill until set."
+    ]
+  },
+  {
+    "id": "tofustirfry",
+    "name": "Crispy tofu & broccoli stir-fry with rice",
+    "time": 30,
+    "veg": true,
+    "batch": false,
+    "protein": "~33 g",
+    "tags": ["quick", "high protein"],
+    "ingredients": [
+      { "n": "Firm tofu", "q": 300, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Flour", "q": 20, "u": "g", "c": "Pantry" },
+      { "n": "Broccoli", "q": 300, "u": "g", "c": "Produce" },
+      { "n": "Eggs", "q": 1, "u": "pcs", "c": "Dairy & eggs" },
+      { "n": "Rice", "q": 140, "u": "g", "c": "Pantry" },
+      { "n": "Soy sauce", "q": 4, "u": "tbsp", "c": "Pantry" },
+      { "n": "Garlic", "q": 3, "u": "cloves", "c": "Produce" },
+      { "n": "Fresh ginger", "q": 20, "u": "g", "c": "Produce" },
+      { "n": "Olive oil", "q": 2, "u": "tbsp", "c": "Pantry" }
+    ],
+    "steps": [
+      "Cook rice. Pat the tofu dry, cut into cubes and toss in flour.",
+      "Fry the tofu in oil until crisp on all sides, 8–10 min; set aside.",
+      "Stir-fry broccoli with garlic and ginger, push it aside and scramble the eggs.",
+      "Return the tofu, toss everything with soy sauce and serve over rice."
+    ]
+  },
+  {
+    "id": "beantacos",
+    "name": "Black bean & halloumi tacos",
+    "time": 25,
+    "veg": true,
+    "batch": false,
+    "protein": "~45 g",
+    "tags": ["quick", "high protein"],
+    "ingredients": [
+      { "n": "Tortilla wraps", "q": 4, "u": "pcs", "c": "Bakery" },
+      { "n": "Black beans (canned)", "q": 400, "u": "g", "c": "Pantry" },
+      { "n": "Halloumi", "q": 180, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Cherry tomatoes", "q": 250, "u": "g", "c": "Produce" },
+      { "n": "Red onion", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Greek yogurt", "q": 100, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Lime", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Ground cumin", "q": 1, "u": "tsp", "c": "Pantry" }
+    ],
+    "steps": [
+      "Warm the drained beans with cumin and a splash of water; mash half of them.",
+      "Slice the halloumi and fry 2 min per side until golden.",
+      "Chop tomatoes and red onion and toss with lime juice.",
+      "Fill warm tortillas with beans, halloumi, salsa and a spoon of yogurt."
+    ]
+  },
+  {
+    "id": "biezpienslasagne",
+    "name": "Cottage cheese & spinach lasagne",
+    "time": 60,
+    "veg": true,
+    "batch": true,
+    "protein": "~52 g",
+    "tags": ["oven", "high protein"],
+    "ingredients": [
+      { "n": "Lasagne sheets", "q": 160, "u": "g", "c": "Pantry" },
+      { "n": "Cottage cheese (biezpiens)", "q": 300, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Fresh spinach", "q": 300, "u": "g", "c": "Produce" },
+      { "n": "Eggs", "q": 1, "u": "pcs", "c": "Dairy & eggs" },
+      { "n": "Canned tomatoes", "q": 400, "u": "g", "c": "Pantry" },
+      { "n": "Grated cheese", "q": 70, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Garlic", "q": 2, "u": "cloves", "c": "Produce" },
+      { "n": "Nutmeg", "q": 0.25, "u": "tsp", "c": "Pantry" }
+    ],
+    "steps": [
+      "Wilt the spinach with garlic, squeeze dry and chop.",
+      "Mix the cottage cheese with eggs, spinach, nutmeg, salt and pepper.",
+      "Layer tomatoes, sheets and the cheese filling twice; finish with tomatoes and grated cheese.",
+      "Bake covered for 30 min at 190°C, then 15 min uncovered."
+    ]
+  },
+  {
+    "id": "vistas-fileja-jogurta-un-citrusa-merce",
+    "name": "Vistas fileja jogurta un citrusa mērcē",
+    "time": 15,
+    "veg": false,
+    "batch": true,
+    "tags": ["chicken", "baked", "high-protein", "quick", "yogurt marinade"],
+    "protein": "~42 g",
+    "ingredients": [
+      { "n": "Chicken breast", "q": 300, "u": "g", "c": "Meat & poultry" },
+      { "n": "Greek yogurt", "q": 40, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Lemon", "q": 0.67, "u": "pcs", "c": "Produce" },
+      { "n": "Sweet paprika", "q": 0.67, "u": "tsp", "c": "Pantry" },
+      { "n": "Red onion", "q": 0.67, "u": "pcs", "c": "Produce" },
+      { "n": "Garlic", "q": 1.33, "u": "cloves", "c": "Produce" },
+      { "n": "Fresh parsley", "q": 1.33, "u": "stalks", "c": "Produce" }
+    ],
+    "steps": [
+      "Peel the onion and garlic.",
+      "Chop the onion and garlic into small pieces.",
+      "Chop the parsley.",
+      "Put the chicken fillets, yogurt and chopped herbs and vegetables in a bowl.",
+      "Squeeze in the lemon juice and mix everything together.",
+      "Leave in the fridge to marinate.",
+      "Bake the chicken fillets in the oven at 180 °C for 10–12 minutes."
+    ]
+  },
+  {
+    "id": "svaiga-bloda-jutos-labi",
+    "name": "Svaigā bļoda \"Jūtos labi\"",
+    "time": 25,
+    "veg": false,
+    "batch": false,
+    "tags": ["bowl", "salad", "chicken", "fresh", "lunch"],
+    "protein": "~19 g",
+    "ingredients": [
+      { "n": "Sweet potato", "q": 0.5, "u": "pcs", "c": "Produce" },
+      { "n": "Red cabbage", "q": 0.25, "u": "pcs", "c": "Produce" },
+      { "n": "Carrots", "q": 80, "u": "g", "c": "Produce" },
+      { "n": "Bell pepper", "q": 0.5, "u": "pcs", "c": "Produce" },
+      { "n": "Avocado", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Cucumber", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Chicken breast", "q": 100, "u": "g", "c": "Meat & poultry" },
+      { "n": "Olive oil", "q": 1, "u": "tbsp", "c": "Pantry" },
+      { "n": "Lemon", "q": 0.5, "u": "pcs", "c": "Produce" },
+      { "n": "Radish sprouts", "q": 1, "u": "tbsp", "c": "Produce" },
+      { "n": "Sweet paprika", "q": 0.25, "u": "tsp", "c": "Pantry" }
+    ],
+    "steps": [
+      "Peel the sweet potato.",
+      "Cut the sweet potato into sticks.",
+      "Bake the sweet potato in the oven for 20 minutes.",
+      "Slice or grate the red cabbage.",
+      "Mix the cabbage with the olive oil, salt and lemon juice.",
+      "Grate the cucumber, carrot and bell pepper or cut them into sticks.",
+      "Halve the avocado and cut it into slices.",
+      "Season the chicken fillet with salt, pepper and sweet paprika.",
+      "Bake the chicken in an oven preheated to 180 °C for 12 minutes.",
+      "Arrange everything in a bowl.",
+      "Top with the radish sprouts.",
+      "Pour the sauce over the bowl."
+    ]
+  },
+  {
+    "id": "krasainais-ratatujs",
+    "name": "Krāsainais ratatujs",
+    "time": 30,
+    "veg": true,
+    "batch": true,
+    "tags": ["vegetarian", "oven bake", "courgette", "tomato", "mozzarella"],
+    "protein": "~28 g",
+    "ingredients": [
+      { "n": "Courgette", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Large tomatoes", "q": 3, "u": "pcs", "c": "Produce" },
+      { "n": "Mozzarella (ball)", "q": 2, "u": "pcs", "c": "Dairy & eggs" },
+      { "n": "Fresh basil", "q": 1, "u": "bunch", "c": "Produce" },
+      { "n": "Olive oil", "q": 3.5, "u": "tbsp", "c": "Pantry" },
+      { "n": "Italian herb mix", "q": 1, "u": "tsp", "c": "Pantry" },
+      { "n": "Parmesan", "q": 20, "u": "g", "c": "Dairy & eggs" }
+    ],
+    "steps": [
+      "Slice the courgette, tomatoes and mozzarella into rounds.",
+      "Layer them in a baking dish: courgette, tomato, mozzarella, basil.",
+      "Repeat the layers until everything is used.",
+      "Drizzle the olive oil over the top.",
+      "Season with salt and the Italian herb mix.",
+      "Bake at 180 °C for about 25 minutes.",
+      "Serve topped with grated Parmesan."
+    ]
+  },
+  {
+    "id": "gratens-jeb-kartupelu-sacepums",
+    "name": "Gratēns jeb kartupeļu sacepums",
+    "time": 90,
+    "veg": true,
+    "batch": true,
+    "tags": ["potato", "bake", "oven", "vegetarian", "gratin"],
+    "protein": "~13 g",
+    "ingredients": [
+      { "n": "Potatoes", "q": 500, "u": "g", "c": "Produce" },
+      { "n": "Cooking cream", "q": 133.33, "u": "ml", "c": "Dairy & eggs" },
+      { "n": "Butter", "q": 3.33, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Parmesan", "q": 53.33, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Nutmeg", "q": 0.33, "u": "tsp", "c": "Pantry" }
+    ],
+    "steps": [
+      "Grease the baking dish with butter.",
+      "Slice the potatoes thinly with a mandoline or knife.",
+      "Heat the cream in a pot.",
+      "Add the grated Parmesan, nutmeg, salt and pepper.",
+      "Simmer over low heat for a few minutes until the cheese partly melts.",
+      "Layer potatoes in the dish and pour cream sauce over them.",
+      "Repeat potato and sauce layers until the potatoes are used up.",
+      "Bake at 180 °C for 60 minutes until the potatoes are soft.",
+      "If the top gets too dark while baking, cover the dish with foil."
+    ]
+  },
+  {
+    "id": "biesu-un-turku-zirnu-zupa",
+    "name": "Biešu un turku zirņu zupa",
+    "time": 30,
+    "veg": true,
+    "batch": true,
+    "tags": ["soup", "vegan", "beetroot", "chickpeas", "quick"],
+    "protein": "~4 g",
+    "ingredients": [
+      { "n": "Cooked beetroot", "q": 2, "u": "pcs", "c": "Produce" },
+      { "n": "Carrots", "q": 150, "u": "g", "c": "Produce" },
+      { "n": "Garlic", "q": 2, "u": "cloves", "c": "Produce" },
+      { "n": "Canned chickpeas", "q": 400, "u": "g", "c": "Pantry" },
+      { "n": "Miso paste", "q": 1, "u": "tbsp", "c": "Pantry" },
+      { "n": "Dried dill", "q": 1, "u": "tsp", "c": "Pantry" }
+    ],
+    "steps": [
+      "Bring the water to a boil in a pot.",
+      "Grate the cooked beets and the carrots.",
+      "Chop the garlic.",
+      "Add the vegetables to the water and boil for about 15 minutes.",
+      "Add the chickpeas and miso paste.",
+      "Simmer on low heat for 5 more minutes.",
+      "Sprinkle with dill when serving."
+    ]
+  },
+  {
+    "id": "salda-kartupela-laivinas",
+    "name": "Saldā kartupeļa laiviņas",
+    "time": 60,
+    "veg": true,
+    "batch": false,
+    "tags": ["vegetarian", "oven-baked", "sweet potato", "beans", "gluten-free"],
+    "protein": "~11 g",
+    "ingredients": [
+      { "n": "Sweet potato", "q": 2, "u": "pcs", "c": "Produce" },
+      { "n": "Red onion", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Small tomatoes", "q": 2, "u": "pcs", "c": "Produce" },
+      { "n": "Black beans (canned)", "q": 200, "u": "g", "c": "Pantry" },
+      { "n": "Bell pepper", "q": 0.5, "u": "pcs", "c": "Produce" },
+      { "n": "Sweet paprika", "q": 1, "u": "tsp", "c": "Pantry" },
+      { "n": "Ground cumin", "q": 0.5, "u": "tsp", "c": "Pantry" },
+      { "n": "Garlic", "q": 2, "u": "cloves", "c": "Produce" },
+      { "n": "Avocado", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Lime", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Greek yogurt", "q": 30, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Fresh parsley", "q": 4, "u": "stalks", "c": "Produce" }
+    ],
+    "steps": [
+      "Prick the sweet potatoes all over with a fork.",
+      "Bake them at 180 °C for 40 minutes until soft.",
+      "Chop the red onion and fry it in a pan for about 8 minutes until soft.",
+      "Chop the tomatoes, red bell pepper and garlic and add them to the onion.",
+      "Cook until everything comes together.",
+      "Rinse the beans and add them to the pan.",
+      "Add salt, paprika and cumin, mix well and heat for about 5 more minutes.",
+      "Blend the avocado, lime juice and yogurt until smooth.",
+      "Take the sweet potatoes out of the oven and cut open the top with a knife.",
+      "Press the flesh with a fork so the filling sits in better.",
+      "Spoon the filling into the potatoes.",
+      "Top with the avocado mixture and sprinkle with fresh parsley."
+    ]
+  }
+]

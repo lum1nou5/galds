@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Galds ("table") app icon: a white glass table on black, iOS Liquid Glass style.
+       Mirror-symmetric around x = 512: the right leg is the left one flipped.
+       Full-bleed square; iOS applies its own rounded mask. Rendered to PNGs by scripts/make-icons.js. -->
+  <defs>
+    <radialGradient id="bg" cx="0.5" cy="0.32" r="0.8">
+      <stop offset="0" stop-color="#2C2B29" />
+      <stop offset="0.6" stop-color="#141413" />
+      <stop offset="1" stop-color="#0B0B0A" />
+    </radialGradient>
+    <!-- glass: bright on top, a little see-through lower down -->
+    <linearGradient id="top" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" />
+      <stop offset="1" stop-color="#ECEAE6" />
+    </linearGradient>
+    <linearGradient id="front" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F4F2EF" stop-opacity="0.96" />
+      <stop offset="1" stop-color="#C9C6C1" stop-opacity="0.9" />
+    </linearGradient>
+    <linearGradient id="leg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E6E3DF" stop-opacity="0.95" />
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.72" />
+    </linearGradient>
+    <linearGradient id="spec" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0" />
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="1" />
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+    <radialGradient id="floor" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.16" />
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
+    <filter id="glow" x="-20%" y="-40%" width="140%" height="180%">
+      <feDropShadow dx="0" dy="0" stdDeviation="18" flood-color="#FFFFFF" flood-opacity="0.07" />
+    </filter>
+    <!-- left leg: tapers and splays outwards; rounded foot -->
+    <path id="legL" d="M256 470 H320 L278 710 a16 16 0 0 1 -16 14 h-8 a16 16 0 0 1 -16 -17 Z" />
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#bg)" />
+
+  <g transform="translate(0 -32)">
+  <!-- soft light on the floor under the table -->
+  <ellipse cx="512" cy="728" rx="360" ry="34" fill="url(#floor)" />
+
+  <g filter="url(#glow)">
+    <!-- legs -->
+    <use xlink:href="#legL" href="#legL" fill="url(#leg)" />
+    <use xlink:href="#legL" href="#legL" fill="url(#leg)" transform="translate(1024 0) scale(-1 1)" />
+
+    <!-- tabletop: top surface in slight perspective, then the front edge -->
+    <path d="M252 372 H772 a18 18 0 0 1 15 9 L842 434 H182 L237 381 a18 18 0 0 1 15 -9 Z" fill="url(#top)" />
+    <rect x="182" y="432" width="660" height="52" rx="18" fill="url(#front)" />
+  </g>
+
+  <!-- specular highlights: the back edge of the top and the front edge of the slab -->
+  <rect x="290" y="374" width="444" height="4" rx="2" fill="url(#spec)" />
+  <rect x="222" y="435" width="580" height="4" rx="2" fill="url(#spec)" opacity="0.9" />
+  </g>
+</svg>

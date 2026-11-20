@@ -1,0 +1,173 @@
+[
+  {
+    "id": "skyr",
+    "name": "Skyr bowl with berries & seeds",
+    "time": 5,
+    "protein": "~21 g",
+    "ingredients": [
+      { "n": "Skyr (plain)", "q": 300, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Frozen berries", "q": 150, "u": "g", "c": "Frozen" },
+      { "n": "Granola", "q": 40, "u": "g", "c": "Pantry" },
+      { "n": "Pumpkin seeds", "q": 20, "u": "g", "c": "Pantry" },
+      { "n": "Honey", "q": 1, "u": "tbsp", "c": "Pantry" }
+    ],
+    "steps": [
+      "Bowl of skyr, berries on top, granola and seeds for crunch, thread of honey."
+    ]
+  },
+  {
+    "id": "biezpiens_pancakes",
+    "name": "Cottage cheese pancakes (biezpiena plācenīši)",
+    "time": 20,
+    "protein": "~27 g",
+    "ingredients": [
+      { "n": "Cottage cheese (biezpiens)", "q": 250, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Eggs", "q": 1, "u": "pcs", "c": "Dairy & eggs" },
+      { "n": "Flour", "q": 40, "u": "g", "c": "Pantry" },
+      { "n": "Sour cream", "q": 60, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Berry jam", "q": 2, "u": "tbsp", "c": "Pantry" }
+    ],
+    "steps": [
+      "Mix biezpiens, eggs and flour into a thick batter.",
+      "Fry small pancakes 2–3 min per side.",
+      "Serve with sour cream and a little jam."
+    ]
+  },
+  {
+    "id": "omelette",
+    "name": "Vegetable omelette with rye toast",
+    "time": 15,
+    "protein": "~23 g",
+    "ingredients": [
+      { "n": "Eggs", "q": 3, "u": "pcs", "c": "Dairy & eggs" },
+      { "n": "Cherry tomatoes", "q": 150, "u": "g", "c": "Produce" },
+      { "n": "Fresh spinach", "q": 80, "u": "g", "c": "Produce" },
+      { "n": "Grated cheese", "q": 40, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Rye bread (rupjmaize)", "q": 4, "u": "slices", "c": "Bakery" }
+    ],
+    "steps": [
+      "Wilt spinach and halved tomatoes in the pan.",
+      "Pour over beaten eggs, scatter cheese, fold when just set.",
+      "Serve on buttered rye toast."
+    ]
+  },
+  {
+    "id": "overnightoats",
+    "name": "Overnight oats with skyr & chia",
+    "time": 5,
+    "protein": "~22 g",
+    "ingredients": [
+      { "n": "Oats", "q": 80, "u": "g", "c": "Pantry" },
+      { "n": "Skyr (plain)", "q": 200, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Milk", "q": 200, "u": "ml", "c": "Dairy & eggs" },
+      { "n": "Chia seeds", "q": 2, "u": "tbsp", "c": "Pantry" },
+      { "n": "Frozen berries", "q": 150, "u": "g", "c": "Frozen" }
+    ],
+    "steps": [
+      "Stir everything together with the frozen berries in two jars the night before.",
+      "The berries thaw by morning. Keeps 2 days."
+    ]
+  },
+  {
+    "id": "shakshuka",
+    "name": "Shakshuka with feta",
+    "time": 20,
+    "protein": "~19 g",
+    "ingredients": [
+      { "n": "Eggs", "q": 3, "u": "pcs", "c": "Dairy & eggs" },
+      { "n": "Canned tomatoes", "q": 400, "u": "g", "c": "Pantry" },
+      { "n": "Bell pepper", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Onion", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Feta", "q": 70, "u": "g", "c": "Dairy & eggs" },
+      { "n": "White bread", "q": 2, "u": "slices", "c": "Bakery" }
+    ],
+    "steps": [
+      "Soften onion and pepper, add tomatoes, simmer 8 min.",
+      "Crack eggs into wells, cover until whites set.",
+      "Crumble feta over; mop up with bread."
+    ]
+  },
+  {
+    "id": "proteinporridge",
+    "name": "Peanut butter protein porridge",
+    "time": 10,
+    "protein": "~26 g",
+    "ingredients": [
+      { "n": "Oats", "q": 80, "u": "g", "c": "Pantry" },
+      { "n": "Milk", "q": 300, "u": "ml", "c": "Dairy & eggs" },
+      { "n": "Peanut butter", "q": 2, "u": "tbsp", "c": "Pantry" },
+      { "n": "Protein powder (optional)", "q": 30, "u": "g", "c": "Pantry" },
+      { "n": "Frozen berries", "q": 150, "u": "g", "c": "Frozen" }
+    ],
+    "steps": [
+      "Simmer oats in milk 5 min.",
+      "Stir in peanut butter (and protein powder off the heat).",
+      "Top with berries."
+    ]
+  },
+  {
+    "id": "biezpiens_savory",
+    "name": "Biezpiens with radish, cucumber & dill",
+    "time": 5,
+    "protein": "~27 g",
+    "ingredients": [
+      { "n": "Cottage cheese (biezpiens)", "q": 250, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Radishes", "q": 1, "u": "bunch", "c": "Produce" },
+      { "n": "Cucumber", "q": 0.5, "u": "pcs", "c": "Produce" },
+      { "n": "Fresh dill", "q": 0.5, "u": "bunch", "c": "Produce" },
+      { "n": "Rye bread (rupjmaize)", "q": 4, "u": "slices", "c": "Bakery" }
+    ],
+    "steps": [
+      "Fold chopped radish, cucumber and dill through biezpiens; season.",
+      "Pile onto buttered rye bread."
+    ]
+  },
+  {
+    "id": "eggwrap",
+    "name": "Egg & cheese breakfast wraps",
+    "time": 12,
+    "protein": "~20 g",
+    "ingredients": [
+      { "n": "Tortilla wraps", "q": 2, "u": "pcs", "c": "Bakery" },
+      { "n": "Eggs", "q": 3, "u": "pcs", "c": "Dairy & eggs" },
+      { "n": "Grated cheese", "q": 40, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Fresh spinach", "q": 60, "u": "g", "c": "Produce" },
+      { "n": "Cherry tomatoes", "q": 100, "u": "g", "c": "Produce" }
+    ],
+    "steps": [
+      "Soft-scramble the eggs with spinach.",
+      "Fill warm tortillas with eggs, cheese, tomatoes; roll and toast seam-down."
+    ]
+  },
+  {
+    "id": "greekyogurt",
+    "name": "Greek yogurt with nuts & honey",
+    "time": 3,
+    "protein": "~12 g",
+    "ingredients": [
+      { "n": "Greek yogurt", "q": 300, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Mixed nuts", "q": 30, "u": "g", "c": "Pantry" },
+      { "n": "Honey", "q": 1, "u": "tbsp", "c": "Pantry" },
+      { "n": "Apple", "q": 1, "u": "pcs", "c": "Produce" }
+    ],
+    "steps": [
+      "Yogurt in bowls, chopped apple and nuts on top, honey to finish."
+    ]
+  },
+  {
+    "id": "boiledeggs",
+    "name": "Soft eggs, avocado & rye",
+    "time": 10,
+    "protein": "~16 g",
+    "ingredients": [
+      { "n": "Eggs", "q": 3, "u": "pcs", "c": "Dairy & eggs" },
+      { "n": "Avocado", "q": 1, "u": "pcs", "c": "Produce" },
+      { "n": "Rye bread (rupjmaize)", "q": 4, "u": "slices", "c": "Bakery" },
+      { "n": "Cherry tomatoes", "q": 100, "u": "g", "c": "Produce" }
+    ],
+    "steps": [
+      "Boil eggs 6½ minutes; toast the rye.",
+      "Smash avocado on toast, halve eggs on top, season well."
+    ]
+  }
+]

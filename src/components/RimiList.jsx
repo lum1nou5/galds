@@ -1,0 +1,320 @@
+import { useEffect, useRef, useState } from "react";
+import { CAT_ORDER, fmtQty } from "../lib/constants.js";
+import { groupRows, costSummary, buildListText, buildShareText, toBuy } from "../lib/shopping.js";
+import { Icon, money, downloadText, copyText, useFlash } from "../ui.jsx";
+import { CAT_EMOJI, emojiFor } from "../lib/emoji.js";
+import { addDays, fmtDay, fmtWeekday, todayIso } from "../lib/week.js";
+
+const when = (iso) =>
+  new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Riga" }).format(new Date(iso));
+
+function rowHint(r) {
+  if (r.haveReason === "fridge") return `${fmtQty(r.fridgeQty)} ${r.u} in the fridge`;
+  if (r.haveReason === "pantry") return r.pantryQty === null || r.pantryQty === undefined ? "In pantry" : `${fmtQty(r.pantryQty)} ${r.u} in pantry`;
+  if (r.have) return r.extra ? "Weekly extra, just for you" : "";
+  const bits = r.extra ? ["Weekly extra, just for you"] : [];
+  if (r.extraQ) bits.push(`incl. ${fmtQty(r.extraQ)} ${r.u} weekly extra`);
+  if (r.product?.variety) bits.push(`${fmtQty(r.buy)} different flavours`);
+  if (r.product?.preferred?.length) bits.push(`Your breads: ${r.product.preferred.map((p) => p.name.split(" ").slice(0, 2).join(" ")).join(", ")}`);
+  if (r.pantryQty > 0) bits.push(`${fmtQty(r.pantryQty)} ${r.u} in pantry`);
+  if (r.fridgeQty > 0) bits.push(`${fmtQty(r.fridgeQty)} ${r.u} in the fridge`);
+  if (r.packs && r.product?.packLabel) bits.push(`${r.packs} × ${r.product.packLabel}${r.leftover > 0 ? ` · ${fmtQty(r.leftover)} ${r.u} spare` : ""}`);
+  else if (r.targetKg) bits.push(`Loose · about ${String(r.targetKg).replace(".", ",")} kg${r.product?.minKg > r.targetKg ? ` (min ${String(r.product.minKg).replace(".", ",")} kg)` : ""}`);
+  else if (r.product?.loose && r.product?.minKg) bits.push(`Loose · min ${String(r.product.minKg).replace(".", ",")} kg`);
+  return bits.join(" · ");
+}
+
+// Shared order logic for the in-list panel and the floating bar.
+function useOrder({ state, listText, server, action, nothingToBuy }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const { order, weekOf } = state;
+  const current = order.weekOf === weekOf && order.status !== "none";
+  const changed = current && order.text !== undefined && order.text !== listText && !["filling", "placed"].includes(order.status);
+  const run = async (path, body) => {
+    setBusy(true);
+    setError(null);
+    const res = await action(path, body);
+    if (!res.ok) setError(res.error);
+    setBusy(false);
+    return res.ok;
+  };
+  return {
+    order, current, changed, busy, error, run,
+    canSend: server === "online" && !busy && !nothingToBuy,
+    showSend: !current || changed || order.status === "error",
+    sendLabel: busy ? "Sending…" : changed || order.status === "error" ? "Send again" : "Send to Rimi",
+  };
+}
+
+const RIMI_CART = "https://www.rimi.lv/e-veikals/lv/apskati-pirms-maksa";
+
+// Pickup line for the list: the Sunday before the planned week and the suggested (or booked) slot.
+function pickupText(pickup, weekOf, booked) {
+  const date = addDays(weekOf, -1);
+  if (booked?.weekOf === weekOf) return `Pickup booked · ${slotLabel(booked)}`;
+  if (!pickup || pickup.date !== date) return `Pickup Sun ${fmtDay(date)}`;
+  if (pickup.status === "book") return `Pickup ${pickup.label} · suggested from ${pickup.from}, you book it when you pay`;
+  return `Pickup ${pickup.label} · no suggestion (${pickup.reason})`;
+}
+
+const box = (kind, icon, children) => (
+  <div className={`notice ${kind}`}>
+    <div className="notice-row">
+      <Icon name={icon} size={18} stroke={2.2} className="notice-icon" />
+      <div style={{ minWidth: 0, flex: 1 }}>{children}</div>
+    </div>
+  </div>
+);
+
+const dayWord = (date) => (date === todayIso() ? "Today" : date === addDays(todayIso(), 1) ? "Tomorrow" : fmtWeekday(date));
+const slotLabel = (b) => `${dayWord(b.date)} ${b.from}–${b.to}`;
+const parseSlot = (text) => {
+  const m = /(\d\d:\d\d)\s*[–-]\s*(\d\d:\d\d)/.exec(text || "");
+  return m ? { from: m[1], to: m[2] } : null;
+};
+const plusHours = (hhmm, h) => `${String(Math.min(23, Number(hhmm.slice(0, 2)) + h)).padStart(2, "0")}${hhmm.slice(2)}`;
+
+function BookedCard({ booked, onChange }) {
+  const cal = !booked.calendar
+    ? "Goes into your Google Calendar on the next Cowork run."
+    : booked.calendar.stale
+      ? "Moving the event in your Google Calendar on the next Cowork run."
+      : "In your Google Calendar.";
+  const details = [booked.place, booked.orderNo && `order ${booked.orderNo}`, typeof booked.total === "number" && money(booked.total)].filter(Boolean);
+  return box("ok", "calendar", <>
+    <b>Pickup booked · <span style={{ whiteSpace: "nowrap" }}>{slotLabel(booked)}</span></b>
+    <div>{details.join(" · ")}</div>
+    <div className="note" style={{ marginTop: 4, color: "var(--ink)" }}>📅 {cal}</div>
+    {onChange && <button className="text-btn tap" onClick={onChange} style={{ marginTop: 2 }}>Change time</button>}
+  </>);
+}
+
+// "I booked it": the slot the user booked when paying, prefilled from the suggestion.
+function BookForm({ initial, busy, onSave, onCancel }) {
+  const [from, setFrom] = useState(initial.from);
+  const [to, setTo] = useState(initial.to);
+  return (
+    <div className="notice ok">
+      <b>Which slot did you book?</b>
+      <div className="book-form">
+        <label className="field"><span className="label">From</span><input className="input tnum" type="time" step="1800" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <span className="dash">–</span>
+        <label className="field"><span className="label">To</span><input className="input tnum" type="time" step="1800" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+      </div>
+      <div className="book-actions">
+        <button className="btn tap" disabled={busy || !from || !to || from >= to} onClick={() => onSave({ from, to })}>{busy ? "Saving…" : "Save"}</button>
+        <button className="text-btn tap" onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+function OrderStatus({ o, booked, onBook }) {
+  const { order, current, changed } = o;
+  if (!current) return null;
+  if (order.status === "approved" && !changed) {
+    const r = order.runner;
+    if (r?.status === "running") return box("wait", "clock", <><b>Starting the cart fill…</b><div>Claude is opening Rimi in Chrome on your Mac.</div></>);
+    return box("wait", "clock", <>
+      <b>Waiting for Cowork</b>
+      <div>Sent {when(order.approvedAt)}. {r?.status === "unavailable" ? `Couldn't start right away (${r.reason}), so the next scheduled run fills it (09, 13, 17 or 21).` : "Cowork fills the cart within a few hours."}</div>
+    </>);
+  }
+  if (order.status === "sent")
+    return box("ok", "check", <>
+      <b>Sent to your shopping assistant</b>
+      <div>Emailed to {order.sentTo} {when(order.sentAt)}. It fills the Rimi cart; then book the slot and pay in <a href={RIMI_CART} target="_blank" rel="noreferrer" className="state-ok" style={{ fontWeight: 700 }}>Rimi</a>.</div>
+    </>);
+  if (order.status === "filling") return box("wait", "clock", <><b>Filling your Rimi cart…</b><div>Cowork is adding the items now.</div></>);
+  if (order.status === "error") return box("err", "warn", <><b>Cart not filled</b><div>{order.error}</div></>);
+  if (order.status === "filled") {
+    const r = order.result || {};
+    const lines = [...(r.substituted || []).map((s) => `${s.item} → ${s.product}`), ...(r.notFound || []).map((s) => `Missing: ${s.item}${s.reason ? ` (${s.reason})` : ""}`)];
+    return box("ok", "check", <>
+      <b>Cart ready{r.cartTotal ? ` · ${money(r.cartTotal)}` : ""}</b>
+      <div>
+        {r.added} added
+        {r.substituted?.length ? ` · ${r.substituted.length} substituted` : ""}
+        {r.discountCode ? ` · code ${r.discountCode}${r.discount ? ` −${money(r.discount)}` : ""}` : ""}
+        {r.notFound?.length ? ` · ${r.notFound.length} missing` : ""}
+      </div>
+      {lines.map((l) => <div key={l} className="note" style={{ marginTop: 4, color: "var(--ink)" }}>{l}</div>)}
+      <div style={{ marginTop: 8 }}>
+        {r.suggestedSlot ? <>Suggested pickup: <b>{r.suggestedSlot}</b>. Book it and pay in </> : "Choose a pickup slot and pay in "}
+        <a href={RIMI_CART} target="_blank" rel="noreferrer" className="state-ok" style={{ fontWeight: 700 }}>Rimi</a> to place the order.
+      </div>
+      <div className="note" style={{ marginTop: 8, color: "var(--ink)" }}>
+        Paid? Galds spots the booked slot in Rimi on the next Cowork run and adds it to your calendar, or{" "}
+        <button className="text-btn tap" onClick={onBook} style={{ padding: 0 }}>enter it now</button>.
+      </div>
+    </>);
+  }
+  if (order.status === "placed" && booked?.weekOf === order.weekOf) return <BookedCard booked={booked} onChange={onBook} />;
+  return null;
+}
+
+export default function RimiList({ state, rows, update, action, server }) {
+  const [copied, flashCopied] = useFlash();
+  const [exported, flashExported] = useFlash();
+  const [shared, flashShared] = useFlash();
+  // Share sheet (e.g. to your Grok app); falls back to copying where sharing isn't available.
+  const shareList = async () => {
+    const text = buildShareText({ rows, weekOf: state.weekOf, pickup: state.pickup });
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "Rimi shopping list", text });
+        flashShared();
+      } catch {
+        /* cancelled */
+      }
+    } else {
+      await copyText(text);
+      flashShared();
+    }
+  };
+  const panelRef = useRef(null);
+  const [panelVisible, setPanelVisible] = useState(false);
+  const { plan, cfg, settings } = state;
+  const products = rows.reduce((m, r) => (r.product ? { ...m, [r.n]: r.product } : m), {});
+  const listText = buildListText({ plan, cfg, rows });
+  const visible = groupRows(rows.filter((r) => !r.staple));
+  const staples = rows.filter((r) => r.staple).map((r) => r.n);
+  const est = costSummary(rows);
+  const buyCount = toBuy(rows).length;
+  const overBudget = settings.budget && est.total > settings.budget;
+  const o = useOrder({ state, listText, server, action, nothingToBuy: buyCount === 0 });
+  const [booking, setBooking] = useState(false);
+  const { booked } = state;
+  const bookedHere = booked?.weekOf === state.weekOf;
+  // Last week's booked pickup is still ahead (e.g. Sunday morning, after the next week was planned).
+  const bookedEarlier = booked && !bookedHere && booked.date >= todayIso() ? booked : null;
+  const bookInitial = (() => {
+    if (bookedHere) return { from: booked.from, to: booked.to };
+    const s = parseSlot(o.order.result?.suggestedSlot);
+    if (s) return s;
+    const from = state.pickup?.status === "book" ? state.pickup.from : "14:00";
+    return { from, to: plusHours(from, 2) };
+  })();
+  const saveBooking = async (slot) => {
+    if (await o.run("/api/order/booked", slot)) setBooking(false);
+  };
+
+  // Hide the floating bar while the in-list order panel is on screen.
+  useEffect(() => {
+    if (!panelRef.current || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(([e]) => setPanelVisible(e.isIntersecting), { threshold: 0.3 });
+    io.observe(panelRef.current);
+    return () => io.disconnect();
+  }, []);
+
+  const toggleHave = (r) => update((s) => ({ ...s, have: { ...s.have, [r.key]: !r.have } }));
+  const barState = o.current && !o.changed && o.order.status !== "error" ? o.order.status : null;
+
+  return (
+    <>
+      <div className="section-head">
+        <span className="label" style={{ whiteSpace: "nowrap" }}>Rimi list</span>
+        <div style={{ display: "flex", gap: 6 }}>
+          <button className="chip-btn tap hit" onClick={shareList} disabled={!toBuy(rows).length} style={shared ? { color: "var(--green)" } : undefined}>
+            <Icon name={shared ? "check" : "share"} size={15} /> {shared ? "Shared" : "Share"}
+          </button>
+          <button className="chip-btn tap hit" aria-label="Save rimi-list.txt" title="Save rimi-list.txt" onClick={() => (downloadText("rimi-list.txt", listText), flashExported())} style={exported ? { color: "var(--green)" } : undefined}>
+            <Icon name={exported ? "check" : "download"} size={15} />
+          </button>
+          <button className="chip-btn tap hit" aria-label="Copy list" title="Copy list" onClick={async () => (await copyText(listText), flashCopied())} style={copied ? { color: "var(--green)" } : undefined}>
+            <Icon name={copied ? "check" : "copy"} size={15} />
+          </button>
+        </div>
+      </div>
+
+      <div style={{ margin: "0 6px 12px" }}>
+        <div className="h-sub tnum">{buyCount} to buy{buyCount > 0 && <span style={{ color: "var(--ink-2)", fontWeight: 500 }}> · ≈ {money(est.total)}</span>}</div>
+        <div className="note" style={overBudget ? { color: "var(--danger)" } : undefined}>
+          {buyCount > 0
+            ? `Incl. ${money(est.fee)} picking fee · ${est.priced} of ${est.items} from Rimi prices${est.guessed ? `, ${est.guessed} estimated` : ""}`
+            : "Tick what you already have"}
+          {overBudget ? ` · over your ${money(settings.budget)} budget` : ""}
+        </div>
+        <div className="note" style={{ marginTop: 2 }}>🚗 {pickupText(state.pickup, state.weekOf, booked)}</div>
+      </div>
+
+      {bookedEarlier && <div style={{ marginBottom: 14 }}><BookedCard booked={bookedEarlier} /></div>}
+
+      {CAT_ORDER.filter((c) => visible[c]).map((cat) => (
+        <div key={cat} style={{ marginBottom: 14 }}>
+          <div className="label cat-head" style={{ margin: "0 6px 6px" }}><span className="emoji" aria-hidden="true">{CAT_EMOJI[cat]}</span>{cat}</div>
+          <div className="card rows">
+            {visible[cat].map((r) => {
+              const hint = rowHint(r);
+              return (
+                <button key={r.key} className="list-row tap-soft" data-done={r.have} aria-pressed={r.have} onClick={() => toggleHave(r)}>
+                  <span className="check" data-on={r.have}><Icon name="check" size={14} stroke={2.6} /></span>
+                  <span className="emoji item-emoji" aria-hidden="true">{emojiFor(r, products)}</span>
+                  <span style={{ minWidth: 0 }}>
+                    <span className="name">{r.n}</span>
+                    {hint && <span className="note" style={{ display: "block", marginTop: 2 }}>{hint}</span>}
+                  </span>
+                  <span className="qty">{fmtQty(r.have ? r.need : r.buy)} {r.u}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+
+      <p className="note" style={{ margin: "4px 6px 0" }}>
+        {staples.length ? `Always at home, not listed: ${staples.join(", ")}. ` : ""}
+        Ticked items stay off the order. Spices, oils and grains bought recently are ticked for you.
+      </p>
+
+      <section ref={panelRef} className="card card-pad" style={{ marginTop: 18, display: "grid", gap: 12 }}>
+        {booking ? (
+          <BookForm initial={bookInitial} busy={o.busy} onSave={saveBooking} onCancel={() => setBooking(false)} />
+        ) : (
+          <OrderStatus o={o} booked={booked} onBook={() => setBooking(true)} />
+        )}
+        {o.changed && <div className="notice wait">The list changed after you sent it. Send it again to update the order.</div>}
+        {o.showSend && (
+          <button className="btn tap" disabled={!o.canSend} onClick={() => o.run("/api/approve")}>{o.sendLabel}</button>
+        )}
+        {o.current && ["approved", "filling", "error", "sent"].includes(o.order.status) && !o.changed && (
+          <button className="text-btn tap" disabled={o.busy} onClick={() => o.run("/api/order/cancel")} style={{ justifySelf: "start" }}>Cancel order</button>
+        )}
+        {o.error && <div className="note" style={{ color: "var(--danger)", whiteSpace: "pre-line" }}>{o.error}</div>}
+        <p className="note" style={{ margin: 0 }}>
+          {server === "online"
+            ? settings.assistant?.via === "email"
+              ? `Send to Rimi emails this list to ${settings.assistant.email}, your shopping assistant.`
+              : "Cowork on your Mac fills the Rimi cart from this list. It never books a slot, checks out or pays."
+            : server === "offline"
+              ? "Not connected to the Galds server on your Mac, so sending is off. Export .txt still works."
+              : "Connecting…"}
+        </p>
+      </section>
+
+      <div className="glass-bar" data-hidden={panelVisible} aria-hidden={panelVisible} data-state={o.current && !o.changed ? o.order.status : "none"}>
+        <div className="info">
+          {barState === "placed" && bookedHere ? (
+            booked.date < todayIso() ? <><b className="state-ok">✓ Picked up</b>{fmtWeekday(booked.date)}</> : <><b className="state-ok">✓ Pickup booked</b>{slotLabel(booked)}</>
+          ) : barState === "sent" ? (
+            <><b className="state-ok">✓ Sent to assistant</b>{o.order.sentTo}</>
+          ) : barState === "filled" ? (
+            <><b className="state-ok">✓ Cart ready</b>{o.order.result?.cartTotal ? money(o.order.result.cartTotal) : "Check out in Rimi"}</>
+          ) : barState === "approved" || barState === "filling" ? (
+            <><b className="state-wait">{barState === "filling" ? "Filling cart…" : o.order.runner?.status === "running" ? "Starting…" : "Waiting for Cowork"}</b>{state.pickup?.label ? `Pickup ${state.pickup.label}` : "Within a few hours"}</>
+          ) : o.current && o.order.status === "error" ? (
+            <><b className="state-err">Cart not filled</b>Tap to send again</>
+          ) : (
+            <><b className="tnum">{buyCount} items</b>{buyCount > 0 ? `≈ ${money(est.total)}` : "Rimi Drive"}</>
+          )}
+        </div>
+        {o.showSend ? (
+          <button className="btn tap" disabled={!o.canSend} onClick={() => o.run("/api/approve")}>{o.sendLabel}</button>
+        ) : (
+          <button className="btn tap" onClick={() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>Details</button>
+        )}
+      </div>
+    </>
+  );
+}

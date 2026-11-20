@@ -1,0 +1,38 @@
+[
+  {
+    "id": "yogurt-apple",
+    "name": "Drinking yogurt pouch & an apple",
+    "time": 0,
+    "ingredients": [
+      { "n": "Drinking yogurt pouch", "q": 2, "u": "pcs", "c": "Dairy & eggs" },
+      { "n": "Apple", "q": 2, "u": "pcs", "c": "Produce" }
+    ],
+    "steps": [
+      "Grab from the fridge on the way out; eat at the first red light."
+    ]
+  },
+  {
+    "id": "karums-banana",
+    "name": "Curd snack bars (kārums) & a banana",
+    "time": 0,
+    "ingredients": [
+      { "n": "Curd snack bar (kārums)", "q": 2, "u": "pcs", "c": "Dairy & eggs" },
+      { "n": "Banana", "q": 2, "u": "pcs", "c": "Produce" }
+    ],
+    "steps": [
+      "Two bars and a banana per early start; keep the bars in the fridge door."
+    ]
+  },
+  {
+    "id": "kefir-apple",
+    "name": "Small kefir bottle & an apple",
+    "time": 0,
+    "ingredients": [
+      { "n": "Kefir (small bottle)", "q": 2, "u": "pcs", "c": "Dairy & eggs" },
+      { "n": "Apple", "q": 2, "u": "pcs", "c": "Produce" }
+    ],
+    "steps": [
+      "Screw-top bottle fits the cup holder; apple for the drive."
+    ]
+  }
+]

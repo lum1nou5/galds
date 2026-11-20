@@ -1,0 +1,272 @@
+import { CAT_ORDER, DAYS, fmtQty, ingKey } from "./constants.js";
+import { addDays } from "./week.js";
+import { fridgeStock } from "./fridge.js";
+import { extraApplies } from "./diet.js";
+
+// Shopping maths shared by the app, the Mac server and the Cowork CLI.
+// Recipe quantities are per 2 servings, so each meal scales by (people that day) / 2.
+
+const MEAL_OF = { blocks: "dinner", breakfasts: "breakfast", snacks: "snack" };
+const LIB_OF = { blocks: "dinners", breakfasts: "breakfasts", snacks: "snacks" };
+
+export const portions = (days, cfg, meal) => days.reduce((s, d) => s + cfg[d][meal], 0);
+export const multFor = (days, cfg, meal) => portions(days, cfg, meal) / 2;
+
+export function aggregate(plan, cfg, data) {
+  const agg = {};
+  for (const group of ["blocks", "breakfasts", "snacks"]) {
+    (plan[group] || []).forEach((b) => {
+      const r = (data[LIB_OF[group]] || []).find((x) => x.id === b.id);
+      if (!r) return;
+      const mult = multFor(b.days, cfg, MEAL_OF[group]);
+      r.ingredients.forEach((ing) => {
+        const key = ingKey(ing);
+        if (!agg[key]) agg[key] = { ...ing, q: 0, key };
+        agg[key].q += ing.q * mult;
+      });
+    });
+  }
+  return Object.values(agg).filter((i) => i.q > 0);
+}
+
+// Grams and millilitres stay exact; countable units (pcs, bunch, cloves, tsp, ...) round up to whole ones.
+const EXACT_UNITS = new Set(["g", "ml"]);
+export const roundNeed = (q, u) => (EXACT_UNITS.has(u) ? Math.round(q * 10) / 10 : Math.ceil(q - 1e-9));
+
+const baseName = (n) => n.replace(/\s*\(.*?\)\s*/g, " ").trim().toLowerCase();
+export const isStaple = (n, staples) => staples.some((s) => baseName(s) === baseName(n));
+
+const weeksBetween = (fromIso, toIso) => (new Date(`${toIso}T12:00:00Z`) - new Date(`${fromIso}T12:00:00Z`)) / (7 * 864e5);
+
+// Pantry stock for an ingredient, if it is still within its shelf life. qty null = "plenty".
+export function pantryStock(n, pantry, products, today) {
+  const entry = pantry[n];
+  const lasts = products[n]?.lastsWeeks || 0;
+  if (!entry || !lasts || weeksBetween(entry.at, today) >= lasts) return undefined;
+  return entry.qty;
+}
+
+// One row per ingredient with everything the UI, the exports and the Rimi skill need.
+// Weekly "just for me" extras from the diet settings (e.g. the pilot's prosciutto), merged into the list.
+function withExtras(items, settings, cfg) {
+  const out = items.map((i) => ({ ...i }));
+  (settings.diet?.extras || []).filter((e) => extraApplies(e, cfg)).forEach((e) => {
+    const key = ingKey(e);
+    const row = out.find((i) => i.key === key);
+    if (row) {
+      row.q += e.q;
+      row.extraQ = (row.extraQ || 0) + e.q;
+    } else out.push({ n: e.n, q: e.q, u: e.u, c: e.c, key, extra: true });
+  });
+  return out;
+}
+
+export function shoppingRows({ plan, cfg, data, state, today }) {
+  const { settings, have = {}, pantry = {} } = state;
+  const products = data.products || {};
+  return withExtras(aggregate(plan, cfg, data), settings, cfg).map((ing) => {
+    const need = roundNeed(ing.q, ing.u);
+    const product = products[ing.n] || null;
+    const row = { ...ing, need, buy: need, product, staple: false, have: false, haveReason: null, pantryQty: undefined, fridgeQty: undefined };
+    if (isStaple(ing.n, settings.staples)) return { ...row, staple: true, buy: 0 };
+    if (have[ing.key] === true) return { ...row, have: true, haveReason: "ticked", buy: 0 };
+    if (have[ing.key] !== false) {
+      const stock = pantryStock(ing.n, pantry, products, today);
+      if (stock === null || (stock !== undefined && stock >= ing.q)) return { ...row, have: true, haveReason: "pantry", pantryQty: stock, buy: 0 };
+      // Leftovers from the last fridge photo count on top of pantry stock.
+      const fridge = fridgeStock(state.fridge, ing, today);
+      const total = (stock > 0 ? stock : 0) + fridge;
+      if (fridge > 0 && total >= ing.q) return { ...row, have: true, haveReason: "fridge", pantryQty: stock, fridgeQty: fridge, buy: 0 };
+      if (total > 0) {
+        row.buy = roundNeed(ing.q - total, ing.u);
+        row.pantryQty = stock;
+        if (fridge > 0) row.fridgeQty = fridge;
+      }
+    }
+    // Loose produce counted in pieces: the weight to aim for in Rimi, from a realistic weight per piece.
+    if (product?.loose && product.pieceKg && ing.u === "pcs" && row.buy > 0) row.targetKg = Math.round(row.buy * product.pieceKg * 100) / 100;
+    if (product?.packQty) {
+      row.packs = Math.ceil(row.buy / product.packQty - 1e-9);
+      row.leftover = Math.round((row.packs * product.packQty - row.buy) * 10) / 10;
+      if (typeof product.price === "number") row.cost = row.packs * product.price;
+    } else if (typeof product?.price === "number") {
+      // No comparable pack size (loose produce, spoon amounts): assume one pack, or the amount paid last time.
+      row.cost = product.price;
+      row.costApprox = true;
+    }
+    return row;
+  });
+}
+
+export const toBuy = (rows) => rows.filter((r) => !r.staple && !r.have && r.buy > 0);
+
+export function groupRows(rows) {
+  const grouped = {};
+  rows.forEach((r) => (grouped[r.c] = grouped[r.c] || []).push(r));
+  Object.values(grouped).forEach((arr) => arr.sort((a, b) => a.n.localeCompare(b.n)));
+  return grouped;
+}
+
+// Rimi Drive picking fee per order.
+export const PICKING_FEE = 1.99;
+// Typical price of one item per category, from the first real Rimi cart (Oct 2026). Used only for
+// items with no known price yet, so the estimate never silently counts them as free.
+export const TYPICAL_ITEM_PRICE = { Produce: 1.6, "Meat & poultry": 5.2, "Dairy & eggs": 1.9, Bakery: 1.6, Frozen: 2.5, Pantry: 1.9 };
+
+export function costSummary(rows) {
+  const buy = toBuy(rows);
+  let total = PICKING_FEE;
+  let exact = 0;
+  let approx = 0;
+  let guessed = 0;
+  buy.forEach((r) => {
+    if (typeof r.cost === "number") {
+      total += r.cost;
+      r.costApprox ? approx++ : exact++;
+    } else {
+      total += TYPICAL_ITEM_PRICE[r.c] ?? 1.9;
+      guessed++;
+    }
+  });
+  return { total: Math.round(total * 100) / 100, items: buy.length, exact, approx, guessed, fee: PICKING_FEE, priced: exact + approx };
+}
+
+// Approximate cost of one recipe for 2 servings, from known Rimi pack prices.
+export function recipeCost(recipe, products) {
+  let total = 0;
+  let known = 0;
+  recipe.ingredients.forEach((i) => {
+    const p = products[i.n];
+    if (p?.packQty && typeof p.price === "number") {
+      total += (i.q / p.packQty) * p.price;
+      known++;
+    }
+  });
+  return { total, known, of: recipe.ingredients.length };
+}
+
+const dayCount = (group) => group.reduce((s, b) => s + b.days.length, 0);
+
+// rimi-list.txt — this format is read by the Cowork Rimi skill and must stay byte-for-byte identical.
+export function buildListText({ plan, cfg, rows }) {
+  const totalDinnerPortions = plan.blocks.reduce((s, b) => s + portions(b.days, cfg, "dinner"), 0);
+  const totalBfPortions = plan.breakfasts.reduce((s, b) => s + portions(b.days, cfg, "breakfast"), 0);
+  const shoppingList = groupRows(toBuy(rows));
+  const lines = [
+    `Rimi list — ${dayCount(plan.blocks)} dinner days (${plan.blocks.length} cooking sessions, ${totalDinnerPortions} portions)` +
+      (plan.breakfasts.length ? `, ${dayCount(plan.breakfasts)} breakfast days (${totalBfPortions} portions)` : ""),
+    "Portions vary by day — quantities already account for it.",
+    "",
+  ];
+  CAT_ORDER.filter((c) => shoppingList[c]).forEach((c) => {
+    lines.push(c.toUpperCase());
+    shoppingList[c].forEach((i) => lines.push(`• ${i.n} — ${fmtQty(i.buy)} ${i.u}`));
+    lines.push("");
+  });
+  lines.push("Staples like salt, pepper and oil are assumed at home.");
+  return lines.join("\n");
+}
+
+// rimi-list.json — structured sidecar for the Rimi skill: search terms, known products and pack counts.
+export function buildListJson({ plan, cfg, rows, data, weekOf, today, pickup = null }) {
+  const name = (lib, id) => data[lib].find((r) => r.id === id)?.name;
+  return {
+    version: 1,
+    weekOf,
+    generatedAt: new Date().toISOString(),
+    pickupDate: addDays(weekOf, -1),
+    // Rimi Drive slot to suggest (never reserve — Rimi holds a slot only 45 min): status "book" = earliest
+    // available slot starting at/after `from`, ending by `to`, not overlapping `busy`; "manual" = no suggestion (see `reason`).
+    pickup: pickup && pickup.date === addDays(weekOf, -1) ? pickup : { date: addDays(weekOf, -1), status: "manual", reason: "no calendar sync for this week" },
+    menu: {
+      dinners: plan.blocks.map((b) => ({ days: b.days, recipe: name("dinners", b.id), portions: portions(b.days, cfg, "dinner") })),
+      breakfasts: plan.breakfasts.map((b) => ({ days: b.days, recipe: name("breakfasts", b.id), portions: portions(b.days, cfg, "breakfast") })),
+      snacks: (plan.snacks || []).map((b) => ({ days: b.days, recipe: name("snacks", b.id), portions: portions(b.days, cfg, "snack") })),
+    },
+    items: CAT_ORDER.flatMap((c) =>
+      (groupRows(toBuy(rows))[c] || []).map((r) => ({
+        name: r.n,
+        category: r.c,
+        need: { qty: r.buy, unit: r.u },
+        search: r.product?.lv || null,
+        product: r.product?.product || null,
+        packLabel: r.product?.packLabel || null,
+        packs: r.packs ?? null,
+        price: r.product?.price ?? null,
+        loose: !!r.product?.loose,
+        minKg: r.product?.minKg ?? null,
+        targetKg: r.targetKg ?? null,
+        note: r.product?.note || null,
+        preferred: r.product?.preferred || null,
+        variety: r.product?.variety ? Math.ceil(r.buy) : null,
+        extra: !!r.extra,
+        inFridge: r.fridgeQty ?? null,
+      }))
+    ),
+    skipped: {
+      staples: rows.filter((r) => r.staple).map((r) => r.n),
+      haveAtHome: rows.filter((r) => r.have).map((r) => ({ name: r.n, why: r.haveReason })),
+    },
+    estimate: costSummary(rows),
+    today,
+  };
+}
+
+// Pantry after an order: long-life items bought this week are remembered with what's left over,
+// and stock used from the pantry is subtracted.
+export function pantryAfterOrder({ rows, pantry, products, today }) {
+  const next = { ...pantry };
+  rows.forEach((r) => {
+    const p = products[r.n];
+    if (r.staple || !p?.lastsWeeks) return;
+    if (r.haveReason === "pantry" || r.haveReason === "fridge") {
+      // Covered at home: the pantry gives what the fridge leftovers don't.
+      const fromPantry = Math.max(0, r.q - (r.fridgeQty || 0));
+      if (typeof next[r.n]?.qty === "number") next[r.n] = { ...next[r.n], qty: Math.max(0, next[r.n].qty - fromPantry) };
+      return;
+    }
+    if (r.have || r.buy <= 0) return;
+    // Old stock is used up first, so what's left is (bought + old stock - used this week).
+    const leftover = p.packQty ? Math.max(0, Math.round(((r.packs || 0) * p.packQty + (r.pantryQty || 0) + (r.fridgeQty || 0) - r.q) * 10) / 10) : null;
+    next[r.n] = { at: today, qty: leftover, u: r.u };
+  });
+  return next;
+}
+
+export const planDaysLabel = (days) => (days.length > 1 ? `${days[0]} – ${days[days.length - 1]}` : days[0]);
+export const sortDays = (days) => [...days].sort((a, b) => DAYS.indexOf(a) - DAYS.indexOf(b));
+
+// A plain-text shopping brief to hand to another shopping assistant (Share button in the Rimi list).
+// Separate from rimi-list.txt, whose format must not change.
+export function buildShareText({ rows, weekOf, pickup }) {
+  const buy = groupRows(toBuy(rows));
+  const fmtDate = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const lines = [`Rimi e-veikals shopping list — week of ${fmtDate(weekOf)} (Rimi Drive, Rimi Spice, Lielirbes iela 29, Rīga)`];
+  // Only the pickup worked out for this week (the Sunday before it).
+  if (pickup?.status === "book" && pickup.date === addDays(weekOf, -1)) lines.push(`Preferred pickup: ${fmtDate(pickup.date)}, ${pickup.from}–${pickup.to}, never before 12:00.`);
+  lines.push(
+    "",
+    "Household rules:",
+    "• No fish or seafood of any kind (shellfish allergy), including hidden sources like anchovies or fish sauce.",
+    "• Apples: Royal Gala only. Eggs: free-range only (brīvās turēšanas), never cage or barn.",
+    "• Amounts are what we need; round up to the nearest pack. Loose produce: buy by the weight given.",
+    ""
+  );
+  CAT_ORDER.filter((c) => buy[c]).forEach((c) => {
+    lines.push(c.toUpperCase());
+    buy[c].forEach((r) => {
+      const p = r.product || {};
+      const bits = [];
+      if (p.lv) bits.push(`search "${p.lv}"`);
+      if (r.targetKg) bits.push(`loose, about ${r.targetKg} kg`);
+      if (p.preferred?.length) bits.push(`one of: ${p.preferred.map((x) => x.name).join(" / ")}`);
+      else if (p.product) bits.push(`usually "${p.product}"`);
+      if (p.variety) bits.push(`${fmtQty(r.buy)} different flavours, not plain`);
+      if (p.note && !p.preferred?.length && !p.variety) bits.push(p.note);
+      const qty = r.u === "g" || r.u === "ml" ? Math.ceil(r.buy) : fmtQty(r.buy);
+      lines.push(`• ${r.n} — ${qty} ${r.u}${bits.length ? ` (${bits.join("; ")})` : ""}`);
+    });
+    lines.push("");
+  });
+  return lines.join("\n").trim() + "\n";
+}

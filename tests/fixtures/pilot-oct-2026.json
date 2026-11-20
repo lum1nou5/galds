@@ -1,0 +1,758 @@
+[
+  {
+    "summary": "☏ SBYHOME-L",
+    "start": {
+      "dateTime": "2026-10-12T02:00:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-12T13:00:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX (02:00-13:00 UTC)"
+  },
+  {
+    "summary": "🕑 CHECKIN",
+    "start": {
+      "dateTime": "2026-10-12T13:20:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-12T14:40:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX (13:20-14:40 UTC)"
+  },
+  {
+    "summary": "➡ BT603",
+    "start": {
+      "dateTime": "2026-10-12T14:40:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-12T16:51:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX-BRU (14:40-16:51 UTC)"
+  },
+  {
+    "summary": "✈ SN3593",
+    "start": {
+      "dateTime": "2026-10-12T19:02:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-12T20:21:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "BRU-LYS (19:02-20:21 UTC)"
+  },
+  {
+    "summary": " CHECKOUT",
+    "start": {
+      "dateTime": "2026-10-12T20:21:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-12T20:51:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "LYS (20:21-20:51 UTC)"
+  },
+  {
+    "summary": "🕑 CHECKIN",
+    "start": {
+      "dateTime": "2026-10-13T10:10:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-13T11:10:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "LYS (10:10-11:10 UTC)"
+  },
+  {
+    "summary": "✈ SN3588",
+    "start": {
+      "dateTime": "2026-10-13T11:10:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-13T12:39:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "LYS-BRU (11:10-12:39 UTC)"
+  },
+  {
+    "summary": "✈ SN3343",
+    "start": {
+      "dateTime": "2026-10-13T14:22:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-13T15:54:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "BRU-LJU (14:22-15:54 UTC)"
+  },
+  {
+    "summary": "✈ SN3344",
+    "start": {
+      "dateTime": "2026-10-13T16:37:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-13T18:34:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "LJU-BRU (16:37-18:34 UTC)"
+  },
+  {
+    "summary": "✈ SN3593",
+    "start": {
+      "dateTime": "2026-10-13T19:19:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-13T20:42:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "BRU-LYS (19:19-20:42 UTC)"
+  },
+  {
+    "summary": " CHECKOUT",
+    "start": {
+      "dateTime": "2026-10-13T20:42:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-13T21:12:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "LYS (20:42-21:12 UTC)"
+  },
+  {
+    "summary": "🕑 CHECKIN",
+    "start": {
+      "dateTime": "2026-10-14T10:10:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-14T11:11:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "LYS (10:10-11:11 UTC)"
+  },
+  {
+    "summary": "✈ SN3588",
+    "start": {
+      "dateTime": "2026-10-14T11:11:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-14T12:31:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "LYS-BRU (11:11-12:31 UTC)"
+  },
+  {
+    "summary": "✈ SN3343",
+    "start": {
+      "dateTime": "2026-10-14T14:08:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-14T15:42:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "BRU-LJU (14:08-15:42 UTC)"
+  },
+  {
+    "summary": "✈ SN3344",
+    "start": {
+      "dateTime": "2026-10-14T16:28:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-14T18:14:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "LJU-BRU (16:28-18:14 UTC)"
+  },
+  {
+    "summary": "✈ SN3593",
+    "start": {
+      "dateTime": "2026-10-14T18:59:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-14T20:17:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "BRU-LYS (18:59-20:17 UTC)"
+  },
+  {
+    "summary": " CHECKOUT",
+    "start": {
+      "dateTime": "2026-10-14T20:17:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-14T20:47:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "LYS (20:17-20:47 UTC)"
+  },
+  {
+    "summary": "🕑 CHECKIN",
+    "start": {
+      "dateTime": "2026-10-15T10:10:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-15T11:18:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "LYS (10:10-11:18 UTC)"
+  },
+  {
+    "summary": "✈ SN3588",
+    "start": {
+      "dateTime": "2026-10-15T11:18:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-15T12:37:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "LYS-BRU (11:18-12:37 UTC)"
+  },
+  {
+    "summary": "✈ SN3343",
+    "start": {
+      "dateTime": "2026-10-15T14:12:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-15T15:48:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "BRU-LJU (14:12-15:48 UTC)"
+  },
+  {
+    "summary": "✈ SN3344",
+    "start": {
+      "dateTime": "2026-10-15T16:29:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-15T18:17:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "LJU-BRU (16:29-18:17 UTC)"
+  },
+  {
+    "summary": " CHECKOUT",
+    "start": {
+      "dateTime": "2026-10-15T18:17:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-15T18:47:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "BRU (18:17-18:47 UTC)"
+  },
+  {
+    "summary": "🕑 CHECKIN",
+    "start": {
+      "dateTime": "2026-10-16T06:55:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-16T07:53:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "BRU (06:55-07:53 UTC)"
+  },
+  {
+    "summary": "➡ BT602",
+    "start": {
+      "dateTime": "2026-10-16T07:53:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-16T10:08:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "BRU-RIX (07:53-10:08 UTC)"
+  },
+  {
+    "summary": " CHECKOUT",
+    "start": {
+      "dateTime": "2026-10-16T10:08:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-16T10:28:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX (10:08-10:28 UTC)"
+  },
+  {
+    "summary": "🕑 CHECKIN",
+    "start": {
+      "dateTime": "2026-10-17T02:50:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-17T04:17:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX (02:50-04:17 UTC)"
+  },
+  {
+    "summary": "✈ BT697",
+    "start": {
+      "dateTime": "2026-10-17T04:17:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-17T08:15:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX-VLC (04:17-08:15 UTC)"
+  },
+  {
+    "summary": "✈ BT698",
+    "start": {
+      "dateTime": "2026-10-17T08:56:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-17T12:35:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "VLC-RIX (08:56-12:35 UTC)"
+  },
+  {
+    "summary": " CHECKOUT",
+    "start": {
+      "dateTime": "2026-10-17T12:35:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-17T12:55:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX (12:35-12:55 UTC)"
+  },
+  {
+    "summary": "🕑 CHECKIN",
+    "start": {
+      "dateTime": "2026-10-21T02:50:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-21T04:00:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX (02:50-04:00 UTC)"
+  },
+  {
+    "summary": "✈ BT211",
+    "start": {
+      "dateTime": "2026-10-21T04:00:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-21T05:40:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX-BER (04:00-05:40 UTC)"
+  },
+  {
+    "summary": "✈ BT212",
+    "start": {
+      "dateTime": "2026-10-21T06:20:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-21T07:55:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "BER-RIX (06:20-07:55 UTC)"
+  },
+  {
+    "summary": "✈ BT303",
+    "start": {
+      "dateTime": "2026-10-21T10:55:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-21T11:55:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX-HEL (10:55-11:55 UTC)"
+  },
+  {
+    "summary": " CHECKOUT",
+    "start": {
+      "dateTime": "2026-10-21T11:55:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-21T12:25:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "HEL (11:55-12:25 UTC)"
+  },
+  {
+    "summary": "🕑 CHECKIN",
+    "start": {
+      "dateTime": "2026-10-22T01:30:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-22T02:30:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "HEL (01:30-02:30 UTC)"
+  },
+  {
+    "summary": "✈ BT326",
+    "start": {
+      "dateTime": "2026-10-22T02:30:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-22T03:25:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "HEL-RIX (02:30-03:25 UTC)"
+  },
+  {
+    "summary": "✈ BT243",
+    "start": {
+      "dateTime": "2026-10-22T04:50:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-22T07:10:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX-FRA (04:50-07:10 UTC)"
+  },
+  {
+    "summary": "✈ BT244",
+    "start": {
+      "dateTime": "2026-10-22T07:50:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-22T10:00:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "FRA-RIX (07:50-10:00 UTC)"
+  },
+  {
+    "summary": " CHECKOUT",
+    "start": {
+      "dateTime": "2026-10-22T10:00:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-22T10:20:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX (10:00-10:20 UTC)"
+  },
+  {
+    "summary": "🕑 CHECKIN",
+    "start": {
+      "dateTime": "2026-10-23T03:40:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-23T04:50:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX (03:40-04:50 UTC)"
+  },
+  {
+    "summary": "✈ BT243",
+    "start": {
+      "dateTime": "2026-10-23T04:50:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-23T07:10:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX-FRA (04:50-07:10 UTC)"
+  },
+  {
+    "summary": "✈ BT244",
+    "start": {
+      "dateTime": "2026-10-23T07:50:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-23T10:00:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "FRA-RIX (07:50-10:00 UTC)"
+  },
+  {
+    "summary": "✈ BT373",
+    "start": {
+      "dateTime": "2026-10-23T10:55:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-23T11:35:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX-PLQ (10:55-11:35 UTC)"
+  },
+  {
+    "summary": " CHECKOUT",
+    "start": {
+      "dateTime": "2026-10-23T11:35:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-23T12:05:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "PLQ (11:35-12:05 UTC)"
+  },
+  {
+    "summary": "📎 ADFAM",
+    "start": {
+      "dateTime": "2026-10-23T11:45:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-23T11:55:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "PLQ (11:45-11:55 UTC)"
+  },
+  {
+    "summary": "🕑 CHECKIN",
+    "start": {
+      "dateTime": "2026-10-24T01:45:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-24T02:45:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "PLQ (01:45-02:45 UTC)"
+  },
+  {
+    "summary": "✈ BT376",
+    "start": {
+      "dateTime": "2026-10-24T02:45:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-24T03:25:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "PLQ-RIX (02:45-03:25 UTC)"
+  },
+  {
+    "summary": "✈ BT617",
+    "start": {
+      "dateTime": "2026-10-24T04:45:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-24T07:05:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX-AMS (04:45-07:05 UTC)"
+  },
+  {
+    "summary": "✈ BT618",
+    "start": {
+      "dateTime": "2026-10-24T08:00:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-24T10:10:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "AMS-RIX (08:00-10:10 UTC)"
+  },
+  {
+    "summary": " CHECKOUT",
+    "start": {
+      "dateTime": "2026-10-24T10:10:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-24T10:30:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX (10:10-10:30 UTC)"
+  },
+  {
+    "summary": "🕑 BRIEFING",
+    "start": {
+      "dateTime": "2026-10-28T12:00:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-28T13:00:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX (12:00-13:00 UTC)"
+  },
+  {
+    "summary": "🎮 FFS1 RIX4",
+    "start": {
+      "dateTime": "2026-10-28T13:00:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-28T17:00:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX (13:00-17:00 UTC)"
+  },
+  {
+    "summary": " DEBRIEFING",
+    "start": {
+      "dateTime": "2026-10-28T17:00:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-28T18:00:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX (17:00-18:00 UTC)"
+  },
+  {
+    "summary": "🕑 CHECKIN",
+    "start": {
+      "dateTime": "2026-10-29T04:05:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-29T05:15:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX (04:05-05:15 UTC)"
+  },
+  {
+    "summary": "✈ BT601",
+    "start": {
+      "dateTime": "2026-10-29T05:15:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-29T07:45:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX-BRU (05:15-07:45 UTC)"
+  },
+  {
+    "summary": "✈ BT602",
+    "start": {
+      "dateTime": "2026-10-29T08:45:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-29T11:05:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "BRU-RIX (08:45-11:05 UTC)"
+  },
+  {
+    "summary": "✈ BT373",
+    "start": {
+      "dateTime": "2026-10-29T11:55:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-29T12:40:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX-PLQ (11:55-12:40 UTC)"
+  },
+  {
+    "summary": " CHECKOUT",
+    "start": {
+      "dateTime": "2026-10-29T12:40:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-29T13:10:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "PLQ (12:40-13:10 UTC)"
+  },
+  {
+    "summary": "🕑 CHECKIN",
+    "start": {
+      "dateTime": "2026-10-30T02:50:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-30T03:50:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "PLQ (02:50-03:50 UTC)"
+  },
+  {
+    "summary": "✈ BT376",
+    "start": {
+      "dateTime": "2026-10-30T03:50:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-30T04:30:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "PLQ-RIX (03:50-04:30 UTC)"
+  },
+  {
+    "summary": "✈ BT243",
+    "start": {
+      "dateTime": "2026-10-30T05:35:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-30T07:55:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX-FRA (05:35-07:55 UTC)"
+  },
+  {
+    "summary": "✈ BT244",
+    "start": {
+      "dateTime": "2026-10-30T08:55:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-30T11:05:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "FRA-RIX (08:55-11:05 UTC)"
+  },
+  {
+    "summary": " CHECKOUT",
+    "start": {
+      "dateTime": "2026-10-30T11:05:00Z",
+      "timeZone": "UTC"
+    },
+    "end": {
+      "dateTime": "2026-10-30T11:25:00Z",
+      "timeZone": "UTC"
+    },
+    "location": "RIX (11:05-11:25 UTC)"
+  }
+]

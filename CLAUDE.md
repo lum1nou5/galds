@@ -1,0 +1,68 @@
+# Galds — weekly meal planner
+
+Plans breakfasts, commute snacks and dinners from the household's calendars and fills one Rimi Drive order through Cowork. Vite + React app served by a small Node server on the Mac; the phones use it over Tailscale. See SETUP.md for how it's deployed and how the Sunday flow works.
+
+```
+npm start            # Galds server: built app + API on 127.0.0.1:5174
+npm run dev          # Vite dev server on :5173 (proxies /api to npm start)
+npm test             # planner, roster rules, list format (node --test)
+npm run check-data   # recipe/product data rules; also runs before `npm run build`
+npm run galds -- status|week|calendar|export|filling|result|fail|booked|in-calendar   # CLI used by the Cowork tasks
+```
+
+## Hard rules
+
+1. **No fish or seafood in any recipe** (shellfish allergy in the household). This includes hidden sources: anchovies (many Caesar dressings, Worcestershire sauce), fish sauce, dashi/bonito, shrimp paste, roe, surimi. `src/lib/validate.js` scans for common terms in English and Latvian and the server refuses recipes that fail it, but it is a safety net, not a guarantee — check every new ingredient yourself.
+2. **Recipe quantities are per 2 servings** (per day) — dinners, breakfasts and snacks alike. The app scales by `people / 2` for each day, so never pre-scale quantities in the data.
+3. **The exported `rimi-list.txt` format must stay byte-for-byte identical**, because a Cowork skill reads it. Do not change the line templates in `buildListText()` in `src/lib/shopping.js` — header lines, the `CATEGORY` upper-case headings, the `• Name — qty unit` bullet lines (bullet `•`, em dash `—`), blank lines between sections, the closing staples line, `fmtQty`, `CAT_ORDER`, or the filename. The test "rimi-list.txt is byte-identical to v3" in `tests/core.test.js` guards this against the original code. If a change would alter the format in any way, stop and ask first. (Which items appear and their amounts may change: staples, items ticked as at home and pantry stock are left off, and countable units round up.) Anything new the skill needs goes into `rimi-list.json` instead.
+
+## Where things live
+
+- `src/data/dinners.json`, `breakfasts.json`, `snacks.json` — recipe libraries. The server reads them on every request, so edits show up without a rebuild.
+- `src/data/products.json` — Rimi product map, keyed by ingredient name: `lv` search term, last `product` bought, `packQty` (in the recipe's unit), `packLabel`, `price` per pack, `loose`/`minKg` for produce sold by weight, `lastsWeeks` for long-life items the pantry remembers, `note` for the shopper. The cart task updates `product`/`packQty`/`price` after each order.
+- `src/lib/` — pure logic shared by the app, server and CLI: `planner.js` (picks, locks, ratings, history, less-waste overlap, diet rules), `snapshot.js` (each order saves the recipes it was bought for, so library edits only change later weeks), `cooking.js` (the week being cooked is kept as `state.cooking` once the next week is planned; "made" marks per date in `state.made`; "made something else" swaps days so the groceries still add up), `fridge.js` (leftovers from a fridge photo in `state.fridge`: counted against next week's list for 7 days, minus what the rest of the cooking week still needs; the planner favours recipes that use them), `diet.js` (dietary preferences in `settings.diet`: ingredients never used, pilot-only items kept out of shared meals, minimum vegetarian dinner days, high-protein weighting, weekly extras), `shopping.js` (aggregation, rounding, staples, pantry, exports), `roster.js` (calendar events → meals per day), `state.js` (state shape + migration), `validate.js`, `format.js` (the JSON layout used in src/data), `week.js` (Riga dates).
+- `src/App.jsx`, `src/components/` — the UI. Styling lives in `src/app.css`: CSS variables for light, dark and high-contrast modes, plus classes (`card`, `pill`, `btn`, `chip-btn`, `label`, `list-row`, `glass-bar`, `collapse`, `tap`/`hit` for press feedback and 44pt tap areas). `src/ui.jsx` has the shared pieces (Icon, Collapse, Accordion, Stepper). Visual language: iOS structure (large title, grouped rounded cards, floating glass bar, SF type) on a Knog-style canvas (warm grey, black ink, mono uppercase labels, black uppercase CTAs, + / − accordions). Respect reduced motion, reduced transparency and increased contrast.
+- `src/useGalds.js` — state sync: the server's `state/galds.json` is the source of truth; localStorage is a fallback copy.
+- `server/` — `index.js` (HTTP API + static files), `core.js` (calendar sync, approve, fill result), `store.js` (state file), `data.js` (data files), `scan.js` (recipe photo → Claude Opus 5.5 → draft for the Add a recipe form; also the shared `parseWithClaude` helper; key from `ANTHROPIC_API_KEY` or `state/secrets.env`, never commit it), `fill.js` (on Send to Rimi, starts `claude -p --chrome` on `cowork/fill-now.md` to fill the cart at once; falls back to the scheduled task if Claude Code isn't logged in or Chrome isn't connected), `mail.js` (emails the shopping brief to `settings.assistant.email` from Gmail via an app password in state/secrets.env; Send to Rimi uses it instead of fill.js when `settings.assistant.via` is "email", order status `sent`), `push.js` (Web Push to the phones; keys and subscriptions in state/, sent by `galds result`/`fail` when GALDS_NOTIFY=1, i.e. during instant fills), `fridge.js` (1–3 fridge photos → Claude → leftovers in library names/units for the Fridge check card; photos are not stored).
+- `scripts/galds.js` — CLI for the Cowork scheduled tasks. `cowork/` — the Rimi skill and the scheduled task prompts.
+- `state/` — runtime data (plan, pantry, ratings, history, order). Not code; don't commit or hand-edit while the server runs.
+
+## Recipe format
+
+Dinner:
+
+```json
+{
+  "id": "unique-id",
+  "name": "Display name",
+  "time": 30,
+  "veg": false,
+  "batch": false,
+  "tags": ["quick"],
+  "ingredients": [
+    { "n": "Chicken breast", "q": 400, "u": "g", "c": "Meat & poultry" }
+  ],
+  "steps": ["Step one.", "Step two."]
+}
+```
+
+- Dinners also carry `"protein": "~45 g"` (estimate per serving, from raw ingredients); the high-protein preference uses it.
+- `time` is minutes; `time <= 30` qualifies for "Under 30 min". `veg: true` → "Vegetarian". `batch: true` → keeps 2–3 days, used for meal-prep blocks.
+- Breakfasts have no `veg`/`batch`/`tags`; they have `"protein": "~22 g"` (per serving). Snacks have only id, name, time, ingredients, steps — grab-and-go things that can be eaten while driving.
+- Ingredient fields: `n` name, `q` quantity (per 2 servings), `u` unit, `c` category — one of `Produce`, `Meat & poultry`, `Dairy & eggs`, `Bakery`, `Frozen`, `Pantry`.
+- Reuse the exact `n`, `u` and `c` of existing ingredients (e.g. `"Onion"` / `"pcs"` / `Produce`) so the list merges them; `check-data` fails if the same name appears with a different unit or category. New ingredients should also get an entry in `products.json` with at least an `lv` search term.
+- `id` must stay stable: plans, locks, ratings and history refer to recipes by `id`. A saved plan that references a removed `id` is dropped on load.
+
+## Adding a family recipe from a photo or text
+
+1. Transcribe it. Keep the Latvian name if it has one (e.g. "Vecmāmiņas kotletes"), and write the steps in short English sentences.
+2. Scale every quantity to 2 servings and convert to the library's units (g, ml, pcs, tbsp, tsp, bunch, cloves, slices, stalks, sachet). "Pinch"/"to taste" items that are salt or pepper can be left out.
+3. Map each ingredient onto an existing name where one fits; otherwise add a new one and a `products.json` entry with its Latvian search term.
+4. Check the no-seafood rule and the household's dietary preferences (Settings → Dietary preferences, `settings.diet` in `state/galds.json`: only chicken breast/mince, beef or turkey mince; no pork; bananas and prosciutto only in the pilot's own snacks), estimate protein per serving, then append it to the right JSON file and run `npm run check-data`.
+5. Tell the user what you assumed (servings, conversions, anything illegible).
+
+## Calendars
+
+- Three Google calendars: the pilot roster (airBaltic, base RIX), the partner's work calendar, and the personal calendar (only used for the pickup slot). Their IDs are in `CLAUDE.local.md` (not committed); `cowork/scheduled-tasks.md` uses `<PILOT_CALENDAR_ID>`, `<PARTNER_CALENDAR_ID>` and `<PERSONAL_CALENDAR_ID>` placeholders.
+- Orders are prepared one week ahead (`nextPickupSunday` / `defaultWeekOf` in `src/lib/week.js`): the Sunday run plans the week after next, picked up the coming Sunday. Pickup slot rules are in `src/lib/pickup.js` (14:00–18:00 preferred, never before 12:00, manual after a Saturday night duty or when away); the cart task only suggests an available slot (Rimi holds a reserved slot just 45 min) — the user books it and pays. Afterwards the cart task reads the booked slot from Rimi's orders page (`galds booked`, order status `placed`, top-level `state.booked`) and adds it to the personal Google Calendar (`galds in-calendar`); the app can also record it via `POST /api/order/booked`.
+- Rules are in the header comment of `src/lib/roster.js`; the dinner cutoff and early check-in times are user settings. `tests/fixtures/` holds a trimmed copy of October 2026 for the tests.
