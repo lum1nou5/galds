@@ -16,7 +16,8 @@ import Settings from "./components/Settings.jsx";
 import AddRecipe from "./components/AddRecipe.jsx";
 import FoodFromTonight from "./components/FoodFromTonight.jsx";
 import { slotView, withSlot } from "./lib/slots.js";
-import { coversToday } from "./lib/bridge.js";
+import { coversToday, replanFromToday } from "./lib/bridge.js";
+import { buildFridge, reservedThisWeek } from "./lib/fridge.js";
 
 const LIB = { blocks: "dinners", breakfasts: "breakfasts", snacks: "snacks" };
 const TITLE = { blocks: "Dinners", breakfasts: "Breakfasts", snacks: "Commute snacks" };
@@ -93,6 +94,15 @@ export default function App() {
       : null;
   const shownTab = tabs?.some(([k]) => k === tab) ? tab : tabs ? tabs[0][0] : "next";
   const needsBridge = !state.bridge && !coversToday(state, today);
+  // This week's food-from-tonight order planned again from tonight, around what's in the fridge.
+  const replanBridge = (s) => withSlot(s, "bridge", (v) => replanFromToday(v, bridgeData, { today, leftovers: leftoverNames(v.fridge, today) }));
+  const saveFridgeForWeek = (items, unmatched, replan) =>
+    update((s) => {
+      let next = { ...s, fridge: buildFridge({ items, unmatched, today }) };
+      if (replan && next.bridge) next = replanBridge(next);
+      // Next week's list only gets what this week's (new) meals won't use.
+      return { ...next, fridge: buildFridge({ items, unmatched, reserved: reservedThisWeek(next, library, today), today }) };
+    });
   const markMade = (meal, id) => update((s) => ({ ...s, made: setMade(s.made, today, meal, id) }));
   const madeOther = (meal, group, id) =>
     update((s) => {
@@ -211,10 +221,11 @@ export default function App() {
 
         {shownTab === "bridge" && bridgeView ? (
           <>
-            <BridgeHeader bridge={state.bridge} action={action} server={server} />
+            <BridgeHeader bridge={state.bridge} action={action} server={server} onReplan={() => update((s) => (s.bridge ? replanBridge(s) : s))} />
             {renderGroup("blocks", null, "bridge")}
             {renderGroup("breakfasts", null, "bridge")}
             {renderGroup("snacks", null, "bridge")}
+            {bridgeRows && <FridgeCard week state={state} library={library} rows={bridgeRows} update={update} server={server} onSaveWeek={saveFridgeForWeek} />}
             {bridgeRows && <RimiList slot="bridge" state={bridgeView} rows={bridgeRows} update={updFor("bridge")} action={action} server={server} />}
           </>
         ) : shownTab === "this" ? (
@@ -253,7 +264,7 @@ export default function App() {
 }
 
 // Header of the food-from-tonight order: the days it covers, its pickup, plan again / remove while not sent.
-function BridgeHeader({ bridge, action, server }) {
+function BridgeHeader({ bridge, action, server, onReplan }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const sent = !["none", "error"].includes(bridge.order?.status);
@@ -274,12 +285,11 @@ function BridgeHeader({ bridge, action, server }) {
         {bridge.tonight === false ? " · tonight's dinner from what's at home" : ""}
         {bridge.emergency ? " · with emergency basics" : ""}. Spare packs count towards next week's order.
       </div>
-      {!sent && (
-        <div style={{ display: "flex", gap: 16 }}>
-          <button className="text-btn tap" disabled={busy || server !== "online"} onClick={() => run("/api/bridge/start", { includeTonight: bridge.tonight !== false, emergency: !!bridge.emergency })}>Plan again</button>
-          <button className="text-btn tap" disabled={busy || server !== "online"} onClick={() => run("/api/bridge/clear")}>Remove</button>
-        </div>
-      )}
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+        <button className="text-btn tap" disabled={busy} onClick={onReplan}>Plan again from tonight</button>
+        {!sent && <button className="text-btn tap" disabled={busy || server !== "online"} onClick={() => run("/api/bridge/clear")}>Remove</button>}
+      </div>
+      {sent && <div className="note">Already sent: if the meals change, the list below offers Send again with the new items.</div>}
       {error && <div className="note" style={{ color: "var(--danger)" }}>{error}</div>}
     </section>
   );

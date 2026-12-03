@@ -11,7 +11,9 @@ export function slotView(state, slot = "main") {
   if (slotOf(slot) === "main") return state;
   const b = state.bridge;
   if (!b) throw new Error("There's no food-from-tonight order");
-  const view = { ...state, cooking: null, carry: null };
+  // The week being cooked counts everything a fridge check saw (next week's list only gets what's left over).
+  const fridge = state.fridge && { ...state.fridge, items: state.fridge.items.map((i) => ({ ...i, q: i.seen ?? i.q })) };
+  const view = { ...state, cooking: null, carry: null, fridge };
   for (const k of SLOT_KEYS) view[k] = b[k] ?? null;
   view.have = b.have || {};
   view.locks = b.locks || {};
@@ -22,12 +24,12 @@ export function slotView(state, slot = "main") {
 }
 
 // Puts a changed view back: per-order fields into state.bridge, shared ones (pantry, history, booked, ratings…)
-// into the state. Settings, the cooking week and carried-over leftovers always stay the state's own.
+// into the state. Settings, the cooking week, carried-over leftovers and the fridge check always stay the state's own.
 export function slotMerge(state, slot, view) {
   if (slotOf(slot) === "main") return view;
   const bridge = { ...state.bridge };
   for (const k of SLOT_KEYS) bridge[k] = view[k];
-  const out = { ...view, bridge, settings: state.settings, cooking: state.cooking, carry: state.carry };
+  const out = { ...view, bridge, settings: state.settings, cooking: state.cooking, carry: state.carry, fridge: state.fridge };
   for (const k of SLOT_KEYS) out[k] = state[k];
   return out;
 }

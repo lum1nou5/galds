@@ -225,3 +225,28 @@ test("swap goes through every option before repeating, and a short plan needs fe
     seen.push(plan.blocks[0].id);
   }
 });
+
+test("plan this week again from tonight around the fridge; next week only gets what's left", async () => {
+  const { replanFromToday } = await import("../src/lib/bridge.js");
+  const { buildFridge, reservedThisWeek, fridgeStock } = await import("../src/lib/fridge.js");
+  // Bridge made yesterday (Wed) without tonight; today is Thu evening.
+  const s0 = { ...base(), bridge: { ...startBridge(base(), data, { now: riga("2026-12-02", "13:00"), includeTonight: false, rng: seeded(3) }), order: { status: "sent", weekOf: "2026-11-30" } } };
+  const today = THU;
+  let s = { ...s0, fridge: buildFridge({ items: [{ n: "Chicken breast", u: "g", c: "Meat & poultry", seen: 600, confidence: "high" }], today }) };
+  s = withSlot(s, "bridge", (v) => replanFromToday(v, data, { today, leftovers: ["Chicken breast"], rng: seeded(9) }));
+  const b = s.bridge;
+  assert.equal(b.range.from, today);
+  assert.equal(b.order.status, "sent", "the order is kept");
+  assert.ok(b.cfg.Thu.dinner > 0 && b.cfg.Thu.breakfast === 0);
+  ["Mon", "Tue", "Wed"].forEach((d) => assert.equal(b.cfg[d].dinner, 0));
+  const tonight = b.plan.blocks.find((x) => x.days.includes("Thu"));
+  assert.ok(data.dinners.find((r) => r.id === tonight.id).time <= 30, "a quick dinner tonight");
+  // This week's view counts the whole fridge; the saved fridge keeps back what this week needs for next week.
+  assert.equal(fridgeStock(slotView(s, "bridge").fridge, { n: "Chicken breast", u: "g" }, today), 600);
+  const reserved = reservedThisWeek(s, data, today);
+  const saved = buildFridge({ items: [{ n: "Chicken breast", u: "g", c: "Meat & poultry", seen: 600, confidence: "high" }], reserved, today });
+  assert.equal(saved.items[0].q, Math.max(0, 600 - Math.min(600, reserved["Chicken breast__g"]?.q || 0)));
+  // withSlot never writes the bridge's full-count fridge back into the state.
+  const back = withSlot({ ...s, fridge: saved }, "bridge", (v) => v);
+  assert.equal(back.fridge, saved);
+});

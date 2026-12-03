@@ -131,6 +131,29 @@ export function startBridge(state, data, { now = new Date(), includeTonight, eme
   };
 }
 
+// Plan the rest of this week again from today, tonight's dinner included (a quick one), e.g. around what a
+// fridge check found. Works on a slot view of the bridge; its order stays as it is, so the list offers
+// "Send again" when it changed. This week's own history entry is ignored so its recipes can come back.
+export function replanFromToday(view, data, { today, leftovers = [], rng = Math.random } = {}) {
+  const idx = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${view.weekOf}T12:00:00Z`)) / 864e5);
+  const todayDay = DAYS[idx];
+  if (!todayDay) throw new Error("This order's week is over.");
+  const household = view.settings.household || 2;
+  const cfg = {};
+  DAYS.forEach((d, i) => {
+    const c = view.cfg[d] || { dinner: 0, breakfast: 0, snack: 0, note: "" };
+    if (i < idx) cfg[d] = { ...c, dinner: 0, breakfast: 0, snack: 0 };
+    else if (i === idx) cfg[d] = { ...c, breakfast: 0, snack: 0, dinner: c.dinner || household };
+    else cfg[d] = { ...c };
+  });
+  const locks = Object.fromEntries(Object.entries(view.locks || {}).filter(([d]) => DAYS.indexOf(d) > idx));
+  const plan = planBridge({
+    cfg, pickupDay: todayDay, filters: view.filters, data, ratings: view.ratings,
+    history: (view.history || []).filter((h) => h.weekOf !== view.weekOf), diet: view.settings.diet, leftovers, locks, rng,
+  });
+  return { ...view, cfg, plan, locks, range: { from: today, to: view.range?.to || addDays(view.weekOf, 6) } };
+}
+
 // The long-life basics a bridging order adds (as weekly-extra style rows).
 export const emergencyExtras = (settings, bridge) =>
   bridge?.emergency ? (settings?.emergency || DEFAULT_EMERGENCY).filter((e) => e.on !== false).map((e) => ({ n: e.n, q: e.q, u: e.u, c: e.c, on: true, emergency: true })) : [];

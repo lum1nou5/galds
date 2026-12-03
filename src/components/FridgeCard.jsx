@@ -11,7 +11,9 @@ const CONF = { high: null, medium: "estimate", low: "check this" };
 const MAX_PHOTOS = 3;
 
 // "Scan the fridge": photos → Claude's list of leftovers → you check it → next week's list buys less.
-export default function FridgeCard({ state, library, rows, update, server, onPlanAround, canReplan }) {
+// week: on the "This week" tab of a food-from-tonight order. The scan then counts fully for this week's list,
+// and onSaveWeek(items, unmatched, replan) saves it (and can plan the rest of the week again from tonight).
+export default function FridgeCard({ state, library, rows, update, server, onPlanAround, canReplan, week = false, onSaveWeek }) {
   const fileRef = useRef(null);
   const [scan, setScan] = useState(null); // { busy, previews, items, unmatched, notes, error }
   const today = todayIso();
@@ -44,6 +46,11 @@ export default function FridgeCard({ state, library, rows, update, server, onPla
   const setItem = (idx, patch) => setScan((s) => ({ ...s, items: s.items.map((it, i) => (i === idx ? { ...it, ...patch } : it)) }));
   const save = (replan) => {
     const items = scan.items.filter((i) => i.keep && i.seen > 0).map(({ keep, ...i }) => i);
+    if (week) {
+      onSaveWeek(items, scan.unmatched || [], replan);
+      setScan(null);
+      return;
+    }
     update((s) => ({ ...s, fridge: buildFridge({ items, unmatched: scan.unmatched || [], reserved: reservedThisWeek(s, library, today), today }) }));
     setScan(null);
     if (replan) setTimeout(onPlanAround, 0);
@@ -51,7 +58,7 @@ export default function FridgeCard({ state, library, rows, update, server, onPla
   const clear = () => update((s) => ({ ...s, fridge: null }));
 
   const reviewing = scan && !scan.busy && scan.items;
-  const counted = saved ? saved.items.filter((i) => i.q > 0) : [];
+  const counted = saved ? saved.items.map((i) => (week ? { ...i, q: i.seen ?? i.q } : i)).filter((i) => i.q > 0) : [];
 
   return (
     <section>
@@ -73,7 +80,9 @@ export default function FridgeCard({ state, library, rows, update, server, onPla
                   ? "Connect to your Mac to read photos."
                   : scan?.busy
                     ? "Claude is estimating what's left. This takes a few seconds."
-                    : `Up to ${MAX_PHOTOS} photos of the fridge and shelves. Claude estimates what's left, you check it, and next week's list buys less.`}
+                    : week
+                      ? `Up to ${MAX_PHOTOS} photos of the fridge and shelves. Claude estimates what's there, you check it, and Galds plans the rest of this week around it.`
+                      : `Up to ${MAX_PHOTOS} photos of the fridge and shelves. Claude estimates what's left, you check it, and next week's list buys less.`}
               </span>
             </span>
           </label>
@@ -131,8 +140,17 @@ export default function FridgeCard({ state, library, rows, update, server, onPla
             )}
             {scan.notes?.length > 0 && <div className="note">{scan.notes.join(" ")}</div>}
             <div style={{ display: "grid", gap: 8 }}>
-              <button className="btn tap" disabled={!scan.items.some((i) => i.keep)} onClick={() => save(false)}>Use for next week's list</button>
-              {canReplan && (
+              {week ? (
+                <>
+                  <button className="btn tap" disabled={!scan.items.some((i) => i.keep)} onClick={() => save(true)}>Plan from tonight around this</button>
+                  <button className="chip-btn tap" disabled={!scan.items.some((i) => i.keep)} onClick={() => save(false)} style={{ minHeight: 44, justifyContent: "center" }}>
+                    Keep the meals, just buy less
+                  </button>
+                </>
+              ) : (
+                <button className="btn tap" disabled={!scan.items.some((i) => i.keep)} onClick={() => save(false)}>Use for next week's list</button>
+              )}
+              {!week && canReplan && (
                 <button className="chip-btn tap" disabled={!scan.items.some((i) => i.keep)} onClick={() => save(true)} style={{ minHeight: 44, justifyContent: "center" }}>
                   Use and re-plan around the leftovers
                 </button>
@@ -145,9 +163,13 @@ export default function FridgeCard({ state, library, rows, update, server, onPla
         {saved && !reviewing && (
           <>
             <div className="note" style={{ color: "var(--ink)" }}>
-              {counted.length
-                ? `${counted.length} leftover${counted.length === 1 ? "" : "s"} taken off next week's list:`
-                : "Everything seen is needed for the rest of this week, so nothing comes off next week's list."}
+              {week
+                ? counted.length
+                  ? `${counted.length} thing${counted.length === 1 ? "" : "s"} in the fridge, counted for this week (next week gets what's left over):`
+                  : "Nothing from the fridge check is counted."
+                : counted.length
+                  ? `${counted.length} leftover${counted.length === 1 ? "" : "s"} taken off next week's list:`
+                  : "Everything seen is needed for the rest of this week, so nothing comes off next week's list."}
             </div>
             {counted.length > 0 && (
               <div className="pill-row">
