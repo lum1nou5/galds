@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { changeWeek } from "../lib/cooking.js";
 import { DAYS } from "../lib/constants.js";
 import { addDays, dayDate, fmtDay } from "../lib/week.js";
@@ -49,8 +49,24 @@ function DayRow({ day, c, date, onToggle, onSet }) {
   );
 }
 
-export default function WeekCard({ state, data, update, onPlan, stale }) {
+export default function WeekCard({ state, data, update, onPlan, stale, action, server }) {
   const { cfg, filters, weekOf, settings } = state;
+  const [links, setLinks] = useState(null);
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState(null);
+  useEffect(() => {
+    if (server !== "online") return;
+    fetch("/api/calendars").then((r) => r.json()).then((j) => setLinks(j.calendars)).catch(() => {});
+  }, [server]);
+  const canSync = server === "online" && (links?.pilot || links?.partner);
+  const sync = async () => {
+    setSyncing(true);
+    setSyncError(null);
+    const res = await action("/api/calendar/sync", { weekOf });
+    if (!res.ok) setSyncError(res.error);
+    setSyncing(false);
+  };
+  const warnings = [...(state.calendarErrors || []), ...(state.calendarWarnings || [])];
   const anySelected = DAYS.some((d) => cfg[d].dinner || cfg[d].breakfast || cfg[d].snack);
 
   const setDay = (d, patch) => update((s) => ({ ...s, cfg: { ...s.cfg, [d]: { ...s.cfg[d], ...patch } } }));
@@ -83,9 +99,26 @@ export default function WeekCard({ state, data, update, onPlan, stale }) {
       </div>
 
       <section className="card">
-        <div className="note" style={{ padding: "12px 14px 10px", borderBottom: "0.5px solid var(--rule)" }}>
-          {state.calendarSyncedAt ? `From your calendars · synced ${syncedLabel(state.calendarSyncedAt)}` : "Set by hand · Cowork fills this from your calendars on Sunday"}
+        <div className="note" style={{ padding: "12px 14px 10px", borderBottom: "0.5px solid var(--rule)", display: "flex", alignItems: "center", gap: 10 }}>
+          <span style={{ flex: 1 }}>
+            {state.calendarSyncedAt
+              ? `From your calendars · synced ${syncedLabel(state.calendarSyncedAt)}`
+              : canSync ? "Set by hand · tap Sync now to read your calendars" : "Set by hand · add calendar links in Settings to sync any day"}
+          </span>
+          {canSync && (
+            <button className="chip-btn tap hit" disabled={syncing} onClick={sync} style={{ flexShrink: 0 }}>
+              <Icon name="calendar" size={15} /> {syncing ? "Syncing…" : "Sync now"}
+            </button>
+          )}
         </div>
+        {(syncError || warnings.length > 0) && (
+          <div className="note" style={{ padding: "10px 14px", borderBottom: "0.5px solid var(--rule)", color: "var(--ink)", display: "grid", gap: 4 }}>
+            {syncError && <div style={{ color: "var(--danger)" }}>{syncError}</div>}
+            {warnings.map((w) => (
+              <div key={w} style={{ display: "flex", gap: 6 }}><Icon name="warn" size={14} style={{ marginTop: 2, flexShrink: 0, color: "var(--amber)" }} /><span>{w}</span></div>
+            ))}
+          </div>
+        )}
         <div className="rows">
           {DAYS.map((d) => (
             <DayRow key={`${weekOf}-${d}`} day={d} c={cfg[d]} date={fmtDay(dayDate(weekOf, d))} onToggle={(meal) => toggle(d, meal)} onSet={(patch) => setDay(d, patch)} />

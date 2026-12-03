@@ -11,6 +11,8 @@ const SEAFOOD = [
 ];
 const seafoodRe = new RegExp(`(^|[^\\p{L}])(${SEAFOOD.join("|")})(?=$|[^\\p{L}])`, "iu");
 export const mentionsSeafood = (text) => seafoodRe.test(String(text));
+// The seafood word found in a text, or null.
+export const seafoodHit = (text) => String(text).match(seafoodRe)?.[2] ?? null;
 
 const FIELDS = {
   dinner: { veg: "boolean", batch: "boolean" },

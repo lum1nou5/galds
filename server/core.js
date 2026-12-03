@@ -8,9 +8,19 @@ import { snapshotRecipes, weekData } from "../src/lib/snapshot.js";
 import { changeWeek } from "../src/lib/cooking.js";
 import { leftoverNames } from "../src/lib/fridge.js";
 import { applyTweaks } from "../src/lib/tweaks.js";
+import { rosterMismatches } from "../src/lib/roster.js";
+import { seafoodHit } from "../src/lib/validate.js";
+import { withSlot, slotView, slotOf } from "../src/lib/slots.js";
+import { startBridge } from "../src/lib/bridge.js";
 
 // Order lifecycle, shared by the HTTP API and the CLI:
 //   none -> approved (phone) -> filling (Cowork) -> filled | error -> placed (paid in Rimi, slot booked)
+//   approved -> sent (emailed to the shopping assistant) | manual (you shop it yourself from the checklist) -> placed
+// Each function works on one order: the regular week (the state itself) or the bridging "food from tonight"
+// order — pass withSlot(state, "bridge", fn) for that one (src/lib/slots.js).
+// Fresh food whose spare packs can count towards the next order. Raw meat doesn't keep from one order to the next,
+// so it is never carried over (freeze it or use it up).
+const PERISHABLE = new Set(["Produce", "Dairy & eggs", "Bakery"]);
 
 export function syncCalendar(state, data, { pilot, partner, personal, weekOf, today = todayIso() }) {
   data = applyTweaks(data, state.tweaks);
@@ -25,7 +35,10 @@ export function syncCalendar(state, data, { pilot, partner, personal, weekOf, to
     cfg,
     calendarSyncedAt: new Date().toISOString(),
     pickup: pickupWindow({ date: addDays(week, -1), pilot, personal, settings: state.settings }),
+    calendarWarnings: rosterMismatches({ pilot, personal, from: addDays(week, -1), to: addDays(week, 6) }),
     locks: newWeek ? {} : state.locks,
+    pickupDate: newWeek ? null : state.pickupDate,
+    range: newWeek ? null : state.range,
     have: newWeek ? {} : state.have,
   };
   // Re-syncing a week that's already planned keeps the meals (and any swaps) unless the days changed.
@@ -48,11 +61,18 @@ export function approve(state, data) {
   data = weekData(applyTweaks(data, state.tweaks), state);
   const recipes = snapshotRecipes(state.plan, data);
   const extras = (state.settings.diet?.extras || []).filter((e) => e.on);
+  // Last check before anything is bought: no fish or seafood (shellfish allergy), including your own changes to recipes.
+  for (const r of [...recipes.dinners, ...recipes.breakfasts, ...recipes.snacks]) {
+    const hit = seafoodHit([r.name, ...r.ingredients.map((i) => i.n), ...(r.steps || [])].join("\n"));
+    if (hit) throw new Error(`Not sent: "${r.name}" mentions "${hit}". No fish or seafood in this household — swap that meal first.`);
+  }
+  for (const e of extras) if (seafoodHit(e.n)) throw new Error(`Not sent: "${e.n}" looks like fish or seafood.`);
   const rows = shoppingRows({ plan: state.plan, cfg: state.cfg, data, state: base, today });
   if (!toBuy(rows).length) throw new Error("Nothing to buy — everything is ticked as at home");
   const text = buildListText({ plan: state.plan, cfg: state.cfg, rows });
-  const json = buildListJson({ plan: state.plan, cfg: state.cfg, rows, data, weekOf: state.weekOf, today, pickup: state.pickup });
-  const brief = buildShareText({ rows, weekOf: state.weekOf, pickup: state.pickup });
+  const when = { pickupDate: state.pickupDate || null, range: state.range || null };
+  const json = buildListJson({ plan: state.plan, cfg: state.cfg, rows, data, weekOf: state.weekOf, today, pickup: state.pickup, ...when });
+  const brief = buildShareText({ rows, weekOf: state.weekOf, pickup: state.pickup, today, ...when });
   const entry = {
     weekOf: state.weekOf,
     dinners: state.plan.blocks.map((b) => b.id),
@@ -63,8 +83,65 @@ export function approve(state, data) {
     ...state,
     pantry: pantryAfterOrder({ rows, pantry: pantryBefore, products: data.products, today }),
     history: [...state.history.filter((h) => h.weekOf !== state.weekOf), entry].slice(-26),
-    order: { status: "approved", weekOf: state.weekOf, approvedAt: new Date().toISOString(), pantryBefore, text, json, brief, recipes, extras },
+    order: { status: "approved", weekOf: state.weekOf, approvedAt: new Date().toISOString(), pantryBefore, text, json, brief, recipes, extras, spare: spareOf(rows, data.products) },
   };
+}
+
+// What's left of the fresh packs an order buys (half a bag of carrots…). A bridging order's spare counts
+// against the next order's list (state.carry); long-life items are the pantry's job.
+export const spareOf = (rows, products = {}) =>
+  rows.filter((r) => r.leftover > 0 && !r.have && PERISHABLE.has(r.c) && !products[r.n]?.lastsWeeks).map((r) => ({ n: r.n, u: r.u, c: r.c, q: r.leftover }));
+
+// Approve one order. A bridging order also hands its spare packs to the next order.
+export function approveSlot(state, data, slot = "main") {
+  if (slotOf(slot) === "main") {
+    // The regular order uses up the bridge's spare; re-sending the same week starts again from it.
+    const again = state.order?.weekOf === state.weekOf && state.order?.status !== "none" && "carryBefore" in state.order;
+    const carry = again ? state.order.carryBefore : state.carry;
+    const next = approve({ ...state, carry }, data);
+    return { ...next, carry: null, order: { ...next.order, carryBefore: carry ?? null } };
+  }
+  const next = withSlot(state, "bridge", (v) => approve(v, data));
+  const b = next.bridge;
+  return { ...next, carry: { date: b.pickupDate || b.range.from, items: b.order.spare || [] } };
+}
+
+// Cancel one order (the pantry goes back to before it). Cancelling the bridge also drops its carried spare.
+export function cancelSlot(state, slot = "main") {
+  const before = state.order?.carryBefore;
+  const next = withSlot(state, slot, (v) => ({ ...v, pantry: v.order.pantryBefore || v.pantry, order: { status: "none", weekOf: v.weekOf } }));
+  if (slotOf(slot) === "bridge") return { ...next, carry: null };
+  return before !== undefined ? { ...next, carry: before } : next;
+}
+
+// "Food from tonight": a bridging order for the rest of this week (replaces one that wasn't sent yet).
+export function startBridgeIn(state, data, opts) {
+  const b = state.bridge;
+  if (b && !["none", "error"].includes(b.order?.status)) throw new Error("A food-from-tonight order is already on its way. Cancel it first to start again.");
+  data = applyTweaks(data, state.tweaks);
+  const bridge = startBridge(state, data, { leftovers: leftoverNames(state.fridge, todayIso()), ...opts });
+  return { ...state, bridge, carry: null };
+}
+
+export function clearBridge(state) {
+  const b = state.bridge;
+  if (b && !["none", "error"].includes(b.order?.status)) throw new Error("Cancel the order first.");
+  return { ...state, bridge: null, carry: null };
+}
+
+// You'll shop this one yourself in the Rimi app, ticking items off in Galds; Cowork leaves it alone.
+export function markManual(state) {
+  if (state.order.status !== "approved") throw new Error(`Order is "${state.order.status}", not "approved"`);
+  return { ...state, order: { ...state.order, status: "manual", manualAt: new Date().toISOString(), got: {} } };
+}
+
+// Tick an item off the shop-by-hand checklist.
+export function tickItem(state, name, on = true) {
+  if (!["manual", "sent", "filled"].includes(state.order.status)) throw new Error("Nothing to tick off");
+  const got = { ...(state.order.got || {}) };
+  if (on) got[name] = true;
+  else delete got[name];
+  return { ...state, order: { ...state.order, got } };
 }
 
 // The list went to the shopping assistant by email: nothing on the Mac fills this cart.
@@ -127,7 +204,7 @@ export function markBooked(state, { date, from, to, total, orderNo, place, sourc
   const order = state.order || {};
   if (!order.weekOf || ["none", "filling"].includes(order.status)) throw new Error(`Order is "${order.status || "none"}", nothing to book`);
   if (!HHMM.test(from || "") || !HHMM.test(to || "") || from >= to) throw new Error("Pickup time must be HH:MM–HH:MM");
-  const day = date || addDays(order.weekOf, -1);
+  const day = date || state.pickupDate || addDays(order.weekOf, -1);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error("Pickup date must be YYYY-MM-DD");
   const prev = state.booked?.weekOf === order.weekOf ? state.booked : null;
   const moved = prev && (prev.date !== day || prev.from !== from || prev.to !== to);

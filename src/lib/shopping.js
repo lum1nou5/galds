@@ -1,6 +1,6 @@
 import { CAT_ORDER, DAYS, fmtQty, ingKey } from "./constants.js";
 import { addDays } from "./week.js";
-import { fridgeStock } from "./fridge.js";
+import { fridgeStock, carryStock } from "./fridge.js";
 import { extraApplies } from "./diet.js";
 
 // Shopping maths shared by the app, the Mac server and the Cowork CLI.
@@ -74,7 +74,8 @@ export function shoppingRows({ plan, cfg, data, state, today }) {
       const stock = pantryStock(ing.n, pantry, products, today);
       if (stock === null || (stock !== undefined && stock >= ing.q)) return { ...row, have: true, haveReason: "pantry", pantryQty: stock, buy: 0 };
       // Leftovers from the last fridge photo count on top of pantry stock.
-      const fridge = fridgeStock(state.fridge, ing, today);
+      // So do the spare packs from a bridging order picked up this week (state.carry).
+      const fridge = fridgeStock(state.fridge, ing, today) + carryStock(state.carry, ing, today);
       const total = (stock > 0 ? stock : 0) + fridge;
       if (fridge > 0 && total >= ing.q) return { ...row, have: true, haveReason: "fridge", pantryQty: stock, fridgeQty: fridge, buy: 0 };
       if (total > 0) {
@@ -168,16 +169,20 @@ export function buildListText({ plan, cfg, rows }) {
 }
 
 // rimi-list.json — structured sidecar for the Rimi skill: search terms, known products and pack counts.
-export function buildListJson({ plan, cfg, rows, data, weekOf, today, pickup = null }) {
+export function buildListJson({ plan, cfg, rows, data, weekOf, today, pickup = null, pickupDate = null, range = null }) {
   const name = (lib, id) => data[lib].find((r) => r.id === id)?.name;
+  // Regular orders are picked up the Sunday before their week; a "food from tonight" order sets its own day.
+  const day = pickupDate || addDays(weekOf, -1);
   return {
     version: 1,
     weekOf,
+    // The dates this order feeds (a regular week: Mon–Sun; a bridging order: e.g. Thu–Sun).
+    range: range || { from: weekOf, to: addDays(weekOf, 6) },
     generatedAt: new Date().toISOString(),
-    pickupDate: addDays(weekOf, -1),
+    pickupDate: day,
     // Rimi Drive slot to suggest (never reserve — Rimi holds a slot only 45 min): status "book" = earliest
     // available slot starting at/after `from`, ending by `to`, not overlapping `busy`; "manual" = no suggestion (see `reason`).
-    pickup: pickup && pickup.date === addDays(weekOf, -1) ? pickup : { date: addDays(weekOf, -1), status: "manual", reason: "no calendar sync for this week" },
+    pickup: pickup && pickup.date === day ? pickup : { date: day, status: "manual", reason: "no calendar sync for this week" },
     menu: {
       dinners: plan.blocks.map((b) => ({ days: b.days, recipe: name("dinners", b.id), portions: portions(b.days, cfg, "dinner") })),
       breakfasts: plan.breakfasts.map((b) => ({ days: b.days, recipe: name("breakfasts", b.id), portions: portions(b.days, cfg, "breakfast") })),
@@ -238,12 +243,17 @@ export const sortDays = (days) => [...days].sort((a, b) => DAYS.indexOf(a) - DAY
 
 // A plain-text shopping brief to hand to another shopping assistant (Share button in the Rimi list).
 // Separate from rimi-list.txt, whose format must not change.
-export function buildShareText({ rows, weekOf, pickup }) {
+export function buildShareText({ rows, weekOf, pickup, pickupDate = null, range = null, today = null }) {
   const buy = groupRows(toBuy(rows));
   const fmtDate = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-  const lines = [`Rimi e-veikals shopping list — week of ${fmtDate(weekOf)} (Rimi Drive, Rimi Spice, Lielirbes iela 29, Rīga)`];
-  // Only the pickup worked out for this week (the Sunday before it).
-  if (pickup?.status === "book" && pickup.date === addDays(weekOf, -1)) lines.push(`Preferred pickup: ${fmtDate(pickup.date)}, ${pickup.from}–${pickup.to}, never before 12:00.`);
+  const what = range ? `for ${fmtDate(range.from)} – ${fmtDate(range.to)}` : `week of ${fmtDate(weekOf)}`;
+  const lines = [`Rimi e-veikals shopping list — ${what} (Rimi Drive, Rimi Spice, Lielirbes iela 29, Rīga)`];
+  // Only the pickup worked out for this order (the Sunday before its week, or its own pickup day).
+  const day = pickupDate || addDays(weekOf, -1);
+  if (pickup?.status === "book" && pickup.date === day) {
+    const urgent = today && day === today ? " — TODAY, so please fill the cart right away and pick the earliest slot that fits" : "";
+    lines.push(`Preferred pickup: ${fmtDate(pickup.date)}, ${pickup.from}–${pickup.to}, never before 12:00${urgent}.`);
+  }
   lines.push(
     "",
     "Household rules:",

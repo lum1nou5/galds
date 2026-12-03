@@ -1,9 +1,11 @@
 import { DAYS } from "./constants.js";
-import { defaultWeekOf } from "./week.js";
+import { defaultWeekOf, todayIso } from "./week.js";
 import { DEFAULT_DIET, sanitizeDiet } from "./diet.js";
 import { weekData } from "./snapshot.js";
 import { sanitizeCooking, sanitizeMade } from "./cooking.js";
-import { sanitizeFridge } from "./fridge.js";
+import { sanitizeFridge, sanitizeCarry } from "./fridge.js";
+import { DEFAULT_EMERGENCY } from "./bridge.js";
+import { withRecipes } from "./snapshot.js";
 import { sanitizeTweaks } from "./tweaks.js";
 
 // The whole app state is one JSON document. It lives on the Mac server (state/galds.json)
@@ -28,7 +30,9 @@ export const defaultState = () => ({
   plan: null, // { blocks: [{days, id}], breakfasts: [{id, days}], snacks: [{id, days}] }
   locks: {}, // day -> dinner id kept by "Plan again"
   have: {}, // ingredient key -> true (have it, skip) / false (buy even if the pantry says we have it)
-  settings: { household: 2, staples: DEFAULT_STAPLES, budget: null, dinnerCutoff: "20:00", earlyCheckin: "07:00", pickupEarliest: "12:00", pickupFrom: "14:00", pickupTo: "18:00", diet: DEFAULT_DIET, assistant: { via: "claude", email: "" } },
+  settings: { household: 2, staples: DEFAULT_STAPLES, budget: null, dinnerCutoff: "20:00", earlyCheckin: "07:00", pickupEarliest: "12:00", pickupFrom: "14:00", pickupTo: "18:00", diet: DEFAULT_DIET, assistant: { via: "claude", email: "" }, emergency: DEFAULT_EMERGENCY, latestDinner: "20:30", fillLeadMin: 120 },
+  pickupDate: null, // own pickup day (a "food from tonight" order); null = the Sunday before weekOf
+  range: null, // { from, to } dates the order feeds when it isn't the whole Mon–Sun week
   pickup: null, // { date, label, status: "book" | "manual", from, to, busy, reason } for the order's Rimi Drive pickup
   ratings: {}, // recipe id -> "love" | "never"
   history: [], // [{ weekOf, dinners: [ids], breakfasts: [ids], at }]
@@ -41,8 +45,14 @@ export const defaultState = () => ({
   tweaks: {}, // your changes to recipes (amounts, swapped ingredients), src/lib/tweaks.js
   fridge: null, // leftovers from the last fridge photo: { date, items, unmatched } (src/lib/fridge.js)
   made: {}, // what was actually made, per date: { "2026-10-26": { breakfast: "omelette" } }
+  bridge: null, // a "food from tonight" order for the rest of this week, next to the regular one (src/lib/bridge.js)
+  carry: null, // spare packs from the bridge, counted off the next list: { date, items } (src/lib/fridge.js)
+  nudged: {}, // reminders already pushed: key -> ISO time (server/nudge.js)
+  calendarWarnings: [], // roster vs personal calendar disagreements from the last sync
+  calendarErrors: [], // calendar links that failed on the last sync
 });
 
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const int = (v, lo, hi, dflt) => (Number.isInteger(v) ? Math.min(hi, Math.max(lo, v)) : dflt);
 const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
 
@@ -64,8 +74,13 @@ export function sanitizeState(stored, data) {
     // Who fills the Rimi cart on Send: Claude on the Mac, or an email to your shopping assistant.
     if (st.assistant && typeof st.assistant === "object") {
       const email = typeof st.assistant.email === "string" ? st.assistant.email.trim().slice(0, 120) : "";
-      s.settings.assistant = { via: st.assistant.via === "email" && email ? "email" : "claude", email };
+      const via = st.assistant.via === "email" && email ? "email" : st.assistant.via === "hand" ? "hand" : "claude";
+      s.settings.assistant = { via, email };
     }
+    if (Array.isArray(st.emergency))
+      s.settings.emergency = st.emergency.filter((e) => e && typeof e.n === "string" && typeof e.q === "number" && e.q > 0 && typeof e.u === "string" && typeof e.c === "string").map((e) => ({ n: e.n, q: e.q, u: e.u, c: e.c, on: e.on !== false }));
+    if (/^\d\d:\d\d$/.test(st.latestDinner || "")) s.settings.latestDinner = st.latestDinner;
+    s.settings.fillLeadMin = int(st.fillLeadMin, 30, 360, 120);
   }
   if (obj(stored.cfg)) {
     DAYS.forEach((d) => {
@@ -78,6 +93,8 @@ export function sanitizeState(stored, data) {
   }
   if (typeof stored.calendarSyncedAt === "string") s.calendarSyncedAt = stored.calendarSyncedAt;
   if (obj(stored.pickup) && typeof stored.pickup.date === "string") s.pickup = stored.pickup;
+  if (ISO.test(stored.pickupDate || "")) s.pickupDate = stored.pickupDate;
+  if (obj(stored.range) && ISO.test(stored.range.from || "") && ISO.test(stored.range.to || "")) s.range = { from: stored.range.from, to: stored.range.to };
   if (obj(stored.filters)) {
     for (const k of ["vegOnly", "quickOnly", "mealPrep", "lessWaste"]) if (typeof stored.filters[k] === "boolean") s.filters[k] = stored.filters[k];
     if ([2, 3].includes(stored.filters.prepSize)) s.filters.prepSize = stored.filters.prepSize;
@@ -93,7 +110,38 @@ export function sanitizeState(stored, data) {
   s.made = sanitizeMade(stored.made);
   s.fridge = sanitizeFridge(stored.fridge);
   s.tweaks = sanitizeTweaks(stored.tweaks);
+  s.bridge = sanitizeBridge(stored.bridge, data);
+  s.carry = sanitizeCarry(stored.carry);
+  if (obj(stored.nudged)) s.nudged = Object.fromEntries(Object.entries(stored.nudged).filter(([, v]) => typeof v === "string").slice(-30));
+  for (const k of ["calendarWarnings", "calendarErrors"]) if (Array.isArray(stored[k])) s[k] = stored[k].filter((x) => typeof x === "string").slice(0, 10);
   return s;
+}
+
+// A bridging order (src/lib/bridge.js); dropped once the days it feeds are over.
+export function sanitizeBridge(b, data, today = todayIso()) {
+  if (!obj(b) || !ISO.test(b.weekOf || "") || !obj(b.range) || !ISO.test(b.range.from || "") || !ISO.test(b.range.to || "")) return null;
+  if (b.range.to < today || !obj(b.order) || typeof b.order.status !== "string") return null;
+  const cfg = {};
+  DAYS.forEach((d) => {
+    const c = obj(b.cfg?.[d]) || {};
+    cfg[d] = { dinner: int(c.dinner, 0, 8, 0), breakfast: int(c.breakfast, 0, 8, 0), snack: int(c.snack, 0, 8, 0), note: typeof c.note === "string" ? c.note : "", ...(c.away === true ? { away: true } : {}) };
+  });
+  return {
+    id: typeof b.id === "string" ? b.id : `bridge-${b.range.from}`,
+    createdAt: typeof b.createdAt === "string" ? b.createdAt : null,
+    weekOf: b.weekOf,
+    range: { from: b.range.from, to: b.range.to },
+    pickupDate: ISO.test(b.pickupDate || "") ? b.pickupDate : b.range.from,
+    cfg,
+    plan: sanitizePlan(b.plan, b.order.recipes ? withRecipes(data, b.order.recipes) : data),
+    have: obj(b.have) || {},
+    locks: obj(b.locks) || {},
+    pickup: obj(b.pickup) && typeof b.pickup.date === "string" ? b.pickup : null,
+    order: b.order,
+    calendarSyncedAt: typeof b.calendarSyncedAt === "string" ? b.calendarSyncedAt : null,
+    emergency: b.emergency !== false,
+    tonight: !!b.tonight,
+  };
 }
 
 // Drop a saved plan if it points at recipes that have since been removed from the data.

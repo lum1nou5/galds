@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useGalds } from "./useGalds.js";
 import { planWeek, swapInPlan, planIsStale } from "./lib/planner.js";
 import { shoppingRows } from "./lib/shopping.js";
-import { todayIso, fmtDay } from "./lib/week.js";
+import { todayIso, fmtDay, fmtWeekday, addDays } from "./lib/week.js";
 import { weekData, weekState, withRecipes, orderActive } from "./lib/snapshot.js";
 import { applyTweaks, setTweak, resetTweak, alternativesFor, addIngredient, updateAdded, removeAdded } from "./lib/tweaks.js";
 import { weekFor, dayOf, madeInstead, updateWeekPlan, setMade } from "./lib/cooking.js";
@@ -14,6 +14,9 @@ import MealCard from "./components/MealCard.jsx";
 import RimiList from "./components/RimiList.jsx";
 import Settings from "./components/Settings.jsx";
 import AddRecipe from "./components/AddRecipe.jsx";
+import FoodFromTonight from "./components/FoodFromTonight.jsx";
+import { slotView, withSlot } from "./lib/slots.js";
+import { coversToday } from "./lib/bridge.js";
 
 const LIB = { blocks: "dinners", breakfasts: "breakfasts", snacks: "snacks" };
 const TITLE = { blocks: "Dinners", breakfasts: "Breakfasts", snacks: "Commute snacks" };
@@ -24,8 +27,7 @@ export default function App() {
   const library = useMemo(() => applyTweaks(rawLibrary, state.tweaks), [rawLibrary, state.tweaks]);
   // This week's recipes as they were when its order was sent (later recipe edits apply from next week).
   const data = useMemo(() => weekData(library, state), [library, state]);
-  // Recipes can be adjusted until the week's order is sent; after that the order's own copy is shown.
-  const canTweak = !orderActive(state);
+  // Recipes can be adjusted until a week's order is sent; after that the order's own copy is shown (per week, in renderGroup).
   const tweakIng = (recipe, orig, patch) => update((s) => ({ ...s, tweaks: setTweak(s.tweaks, recipe, orig, patch) }));
   const resetIng = (recipe, orig) => update((s) => ({ ...s, tweaks: resetTweak(s.tweaks, recipe, orig) }));
   const addIng = (recipe, ing) => update((s) => ({ ...s, tweaks: addIngredient(s.tweaks, recipe, ing) }));
@@ -41,31 +43,46 @@ export default function App() {
   const { plan, cfg } = state;
   const stale = planIsStale(plan, cfg);
 
-  // While this week's order is active, the pantry already includes what it bought,
+  // While a week's order is active, the pantry already includes what it bought,
   // so the list is worked out from the pantry as it was before the order.
-  const rows = useMemo(() => {
-    if (!plan) return null;
-    const { order } = state;
-    const active = order.status !== "none" && order.weekOf === state.weekOf && order.pantryBefore;
-    const week = weekState(state);
-    return shoppingRows({ plan, cfg, data, state: active ? { ...week, pantry: order.pantryBefore } : week, today: todayIso() });
-  }, [plan, cfg, data, state]);
+  const rowsFor = (view, data) => {
+    if (!view?.plan) return null;
+    const { order } = view;
+    const active = order.status !== "none" && order.weekOf === view.weekOf && order.pantryBefore;
+    const week = weekState(view);
+    return shoppingRows({ plan: view.plan, cfg: view.cfg, data, state: active ? { ...week, pantry: order.pantryBefore } : week, today: todayIso() });
+  };
+  const rows = useMemo(() => rowsFor(state, data), [state, data]);
 
-  const ctx = (s) => ({ filters: s.filters, data, ratings: s.ratings, history: s.history, diet: s.settings.diet, leftovers: leftoverNames(s.fridge, todayIso()) });
+  // A "food from tonight" order (state.bridge) runs alongside the regular week: same logic on a view of it.
+  const bridgeView = useMemo(() => (state.bridge ? slotView(state, "bridge") : null), [state]);
+  const bridgeData = useMemo(() => (bridgeView ? weekData(library, bridgeView) : null), [library, bridgeView]);
+  const bridgeRows = useMemo(() => (bridgeView ? rowsFor(bridgeView, bridgeData) : null), [bridgeView, bridgeData]);
+  const updFor = (slot) => (slot === "bridge" ? (fn) => update((s) => (s.bridge ? withSlot(s, "bridge", fn) : s)) : update);
+  const slotData = (slot) => (slot === "bridge" ? bridgeData : data);
+
+  const ctx = (s, d = data) => ({ filters: s.filters, data: d, ratings: s.ratings, history: s.history, diet: s.settings.diet, leftovers: leftoverNames(s.fridge, todayIso()) });
   const planAgain = () => update((s) => ({ ...s, plan: planWeek({ ...ctx(s), cfg: s.cfg, locks: s.locks }) }));
-  const swap = (group, idx) =>
-    update((s) => {
+  const swap = (group, idx, slot = "main") =>
+    updFor(slot)((s) => {
       const locks = { ...s.locks };
       if (group === "blocks") s.plan.blocks[idx].days.forEach((d) => delete locks[d]);
-      return { ...s, locks, plan: swapInPlan({ ...ctx(s), plan: s.plan, group, idx }) };
+      return { ...s, locks, plan: swapInPlan({ ...ctx(s, slotData(slot)), plan: s.plan, group, idx }) };
     });
   // The week being cooked: today's meals, "made" marks, and (once next week is planned) its own tab.
   const today = todayIso();
   const current = weekFor(state, today);
   const cookingData = useMemo(() => (state.cooking ? withRecipes(library, state.cooking.recipes) : library), [library, state.cooking]);
-  const currentData = current?.key === "cooking" ? cookingData : data;
-  const [tab, setTab] = useState("this");
-  const showTabs = current?.key === "cooking";
+  const currentData = current?.key === "cooking" ? cookingData : current?.key === "bridge" ? bridgeData : data;
+  const [tab, setTab] = useState(state.bridge ? "bridge" : "this");
+  // Tabs: the bridging order and the regular week, or the week being cooked and the next one.
+  const tabs = state.bridge
+    ? [["bridge", `This week · ${fmtWeekday(state.bridge.range.from).slice(0, 3)}–${fmtWeekday(state.bridge.range.to).slice(0, 3)}`], ["next", state.weekOf > state.bridge.weekOf ? `Next week · ${fmtDay(state.weekOf)}` : `Week of ${fmtDay(state.weekOf)}`]]
+    : current?.key === "cooking"
+      ? [["this", "This week"], ["next", `Next week · ${fmtDay(state.weekOf)}`]]
+      : null;
+  const shownTab = tabs?.some(([k]) => k === tab) ? tab : tabs ? tabs[0][0] : "next";
+  const needsBridge = !state.bridge && !coversToday(state, today);
   const markMade = (meal, id) => update((s) => ({ ...s, made: setMade(s.made, today, meal, id) }));
   const madeOther = (meal, group, id) =>
     update((s) => {
@@ -73,7 +90,7 @@ export default function App() {
       if (!week) return s;
       const day = dayOf(week.weekOf, today);
       const madeDays = Object.keys(s.made).filter((d) => s.made[d][meal]).map((d) => dayOf(week.weekOf, d)).filter(Boolean);
-      let next = updateWeekPlan(s, week.weekOf, (plan) => madeInstead(plan, group, day, id, madeDays));
+      let next = updateWeekPlan(s, week.weekOf, (plan) => madeInstead(plan, group, day, id, madeDays), week.key);
       // Locks follow the dinners they were set on.
       if (week.key === "main" && group === "blocks") {
         const locks = {};
@@ -86,28 +103,31 @@ export default function App() {
       return { ...next, made: setMade(next.made, today, meal, id) };
     });
 
-  const isLocked = (b) => b.days.some((d) => state.locks[d] === b.id);
-  const toggleLock = (b) =>
-    update((s) => {
+  const isLocked = (b, view = state) => b.days.some((d) => view.locks[d] === b.id);
+  const toggleLock = (b, slot = "main") =>
+    updFor(slot)((s) => {
       const locks = { ...s.locks };
       const on = b.days.some((d) => locks[d] === b.id);
       b.days.forEach((d) => (on ? delete locks[d] : (locks[d] = b.id)));
       return { ...s, locks };
     });
-  const rate = (group, idx, id, value) => {
+  const rate = (group, idx, id, value, slot = "main") => {
     update((s) => {
       const ratings = { ...s.ratings };
       if (value) ratings[id] = value;
       else delete ratings[id];
       return { ...s, ratings };
     });
-    if (value === "never") swap(group, idx);
+    if (value === "never") swap(group, idx, slot);
   };
 
-  const renderGroup = (group, week = null) => {
-    const plan = week ? week.plan : state.plan;
-    const cfg = week ? week.cfg : state.cfg;
-    const data = week ? cookingData : weekDataNow;
+  // week: a read-only cooking week; slot: "bridge" for the food-from-tonight order.
+  const renderGroup = (group, week = null, slot = "main") => {
+    const view = slot === "bridge" ? bridgeView : state;
+    const plan = week ? week.plan : view.plan;
+    const cfg = week ? week.cfg : view.cfg;
+    const data = week ? cookingData : slotData(slot);
+    const canTweak = !orderActive(view);
     if (!plan || !plan[group]?.length) return null;
     return (
       <section>
@@ -120,7 +140,7 @@ export default function App() {
           if (!recipe) return null;
           return (
             <MealCard
-              key={`${week ? "c" : "m"}-${group}-${idx}`}
+              key={`${week ? "c" : slot}-${group}-${idx}`}
               group={group}
               entry={entry}
               recipe={recipe}
@@ -139,10 +159,10 @@ export default function App() {
               onRemoveAdded={(idx) => removeAddedIng(rawLibrary[LIB[group]].find((x) => x.id === entry.id), idx)}
               knownIngredients={knownIngredients}
               readOnly={!!week}
-              locked={!week && group === "blocks" && isLocked(entry)}
-              onSwap={() => swap(group, idx)}
-              onLock={() => toggleLock(entry)}
-              onRate={(v) => rate(group, idx, entry.id, v)}
+              locked={!week && group === "blocks" && isLocked(entry, view)}
+              onSwap={() => swap(group, idx, slot)}
+              onLock={() => toggleLock(entry, slot)}
+              onRate={(v) => rate(group, idx, entry.id, v, slot)}
             />
           );
         })}
@@ -165,18 +185,29 @@ export default function App() {
           <p className="subtitle">Your week from the calendars, meals to match, and one Rimi order.</p>
         </header>
 
-        {showTabs && (
+        {needsBridge && <FoodFromTonight state={state} data={library} action={action} server={server} />}
+
+        {tabs && (
           <div className="seg" role="tablist" aria-label="Week">
-            <button role="tab" className="tap" aria-selected={tab === "this"} onClick={() => setTab("this")}>This week</button>
-            <button role="tab" className="tap" aria-selected={tab === "next"} onClick={() => setTab("next")}>Next week · {fmtDay(state.weekOf)}</button>
+            {tabs.map(([k, label]) => (
+              <button key={k} role="tab" className="tap" aria-selected={shownTab === k} onClick={() => setTab(k)}>{label}</button>
+            ))}
           </div>
         )}
 
-        {current && (!showTabs || tab === "this") && (
+        {current && (!tabs || shownTab === (current.key === "main" ? "next" : current.key === "cooking" ? "this" : "bridge")) && (
           <TodayCard week={current} data={currentData} made={state.made} date={today} onMade={markMade} onInstead={madeOther} />
         )}
 
-        {showTabs && tab === "this" ? (
+        {shownTab === "bridge" && bridgeView ? (
+          <>
+            <BridgeHeader bridge={state.bridge} action={action} server={server} />
+            {renderGroup("blocks", null, "bridge")}
+            {renderGroup("breakfasts", null, "bridge")}
+            {renderGroup("snacks", null, "bridge")}
+            {bridgeRows && <RimiList slot="bridge" state={bridgeView} rows={bridgeRows} update={updFor("bridge")} action={action} server={server} />}
+          </>
+        ) : shownTab === "this" ? (
           <>
             {renderGroup("blocks", current)}
             {renderGroup("breakfasts", current)}
@@ -184,7 +215,7 @@ export default function App() {
           </>
         ) : (
           <>
-            <WeekCard state={state} data={library} update={update} onPlan={planAgain} stale={stale} />
+            <WeekCard state={state} data={library} update={update} onPlan={planAgain} stale={stale} action={action} server={server} />
             {renderGroup("blocks")}
             {renderGroup("breakfasts")}
             {renderGroup("snacks")}
@@ -199,14 +230,47 @@ export default function App() {
                 canReplan={!(state.order.weekOf === state.weekOf && state.order.status !== "none")}
               />
             )}
-            {plan && rows && <RimiList state={state} rows={rows} update={update} action={action} server={server} />}
+            {plan && rows && <RimiList slot="main" state={state} rows={rows} update={update} action={action} server={server} />}
           </>
         )}
         <div style={{ display: "grid", gap: 10, marginTop: 26 }}>
           <AddRecipe data={rawLibrary} action={action} server={server} />
-          <Settings state={state} data={library} update={update} />
+          <Settings state={state} data={library} update={update} action={action} server={server} />
         </div>
       </main>
     </div>
+  );
+}
+
+// Header of the food-from-tonight order: the days it covers, its pickup, plan again / remove while not sent.
+function BridgeHeader({ bridge, action, server }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const sent = !["none", "error"].includes(bridge.order?.status);
+  const run = async (path, body) => {
+    setBusy(true);
+    setError(null);
+    const res = await action(path, body);
+    if (!res.ok) setError(res.error);
+    setBusy(false);
+  };
+  const day = (iso) => (iso === todayIso() ? "today" : iso === addDays(todayIso(), 1) ? "tomorrow" : fmtWeekday(iso));
+  return (
+    <section className="card card-pad" style={{ display: "grid", gap: 8, marginBottom: 18 }}>
+      <div className="label">Food from tonight</div>
+      <div className="h-sub">{fmtWeekday(bridge.range.from)} – {fmtWeekday(bridge.range.to)}</div>
+      <div className="note">
+        Pickup {day(bridge.pickupDate)}{bridge.pickup?.from ? ` from ${bridge.pickup.from}` : ""}
+        {bridge.tonight === false ? " · tonight's dinner from what's at home" : ""}
+        {bridge.emergency ? " · with emergency basics" : ""}. Spare packs count towards next week's order.
+      </div>
+      {!sent && (
+        <div style={{ display: "flex", gap: 16 }}>
+          <button className="text-btn tap" disabled={busy || server !== "online"} onClick={() => run("/api/bridge/start", { includeTonight: bridge.tonight !== false, emergency: !!bridge.emergency })}>Plan again</button>
+          <button className="text-btn tap" disabled={busy || server !== "online"} onClick={() => run("/api/bridge/clear")}>Remove</button>
+        </div>
+      )}
+      {error && <div className="note" style={{ color: "var(--danger)" }}>{error}</div>}
+    </section>
   );
 }

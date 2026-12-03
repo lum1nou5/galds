@@ -122,10 +122,25 @@ The server reads the key on each photo, so no restart is needed. A photo costs r
 4. Recreate the two scheduled tasks in Claude on the Mac mini (the prompts are in `cowork/scheduled-tasks.md`), and pause them on the MacBook.
 5. `./scripts/uninstall-service.sh` on the MacBook.
 
+### Late week: food from tonight
+
+When the Sunday order didn't happen, the app shows **No groceries for this week** at the top. It plans the days left until Sunday, suggests the earliest pickup (now + "Cart to pickup" minutes, never before 12:00), and includes tonight's dinner only if pickup plus a quick (under 30 min) dinner fits before "Latest dinner"; otherwise it suggests dinners from what's at home. Emergency basics (pasta, canned tomatoes, chickpeas, lentils, rice, frozen berries — only what the pantry lacks) can be added. It is a second order next to the regular week, with its own tab, list and Send button. Fresh spare packs from it (not raw meat) are counted against next week's list. The Mac also sends push reminders, once each, 08:00–21:00: nothing ordered for this week, next week not planned by Monday, planned but not sent by Thursday evening. Set `GALDS_NUDGES=0` to turn them off.
+
+### Who fills the cart, and fallbacks
+
+Send to Rimi shows the ways available right now: your shopping assistant by email, Claude on the Mac, or **Myself** — a checklist with the Latvian Rimi search term for each item that you tick off as you add them in the Rimi app. Ways that aren't set up are greyed out with the reason, and the next one down is preselected.
+
+### Calendar links (Sync now)
+
+Settings → **Calendar links** takes the iCal addresses of the roster, the partner's calendar and the personal calendar (Google Calendar: the calendar's settings → "Secret address in iCal format"). They are stored only on the Mac, in `state/calendars.json` (chmod 600), never sent to the phones. With them the week card gets **Sync now**, food-from-tonight orders use the real days, and the week card warns when the personal calendar has a duty the roster doesn't.
+
 ## Command line
 
 ```bash
-npm run galds -- status          # this week's days and the order status
+npm run galds -- status          # the waiting order (regular week or food from tonight) and its status
+npm run galds -- sync            # read the calendar links and plan next week
+npm run galds -- bridge --tonight no   # plan a food-from-tonight order (--no-basics to skip emergency basics)
+npm run galds -- status --slot main     # most commands take --slot main|bridge
 npm run galds -- week            # which week Sunday's run will plan
 npm run galds -- booked --from 14:00 --to 16:00   # record the booked pickup by hand
 npm test                         # planner, roster rules, list format

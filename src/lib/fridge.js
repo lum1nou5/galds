@@ -23,7 +23,7 @@ export function fridgeStock(fridge, ing, today) {
 // whose cooking day is today or later (a batch cooked earlier in the week is already in the fridge as food).
 export function reservedThisWeek(state, library, today) {
   const week = weekFor(state, today);
-  if (!week || week.key !== "cooking") return {};
+  if (!week || !["cooking", "bridge"].includes(week.key)) return {};
   const data = withRecipes(library, week.recipes);
   const from = DAYS.indexOf(dayOf(week.weekOf, today));
   const made = (date, meal) => !!state.made?.[date]?.[meal];
@@ -89,3 +89,17 @@ export function sanitizeFridge(f) {
 
 // Ingredient names worth planning around (counted leftovers), for the planner's leftover bonus.
 export const leftoverNames = (fridge, today) => (fridgeActive(fridge, today) ? fridge.items.filter((i) => i.q > 0).map((i) => i.n) : []);
+
+// Spare from a bridging order (src/lib/bridge.js): what was left of the packs it bought, e.g. half a bag of
+// carrots. state.carry = { date (pickup day), items: [{ n, u, c, q }] }. It comes off the next order's list
+// like fridge leftovers, for a week.
+export const carryActive = (carry, today) => !!carry?.date && carry.date >= addDays(today, -FRIDGE_DAYS) && carry.date <= addDays(today, 7);
+export function carryStock(carry, ing, today) {
+  if (!carryActive(carry, today)) return 0;
+  return carry.items.filter((i) => i.n === ing.n && i.u === ing.u).reduce((s, i) => s + i.q, 0);
+}
+export function sanitizeCarry(c) {
+  if (!c || typeof c !== "object" || !/^\d{4}-\d{2}-\d{2}$/.test(c.date || "") || !Array.isArray(c.items)) return null;
+  const items = c.items.filter((i) => i && typeof i.n === "string" && typeof i.u === "string" && typeof i.c === "string" && typeof i.q === "number" && i.q > 0).map(({ n, u, c: cat, q }) => ({ n, u, c: cat, q }));
+  return { date: c.date, items };
+}

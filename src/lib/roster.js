@@ -1,5 +1,5 @@
 import { DAYS } from "./constants.js";
-import { addDays, rigaLocal, fmtMinutes } from "./week.js";
+import { addDays, rigaLocal, fmtMinutes, fmtWeekday } from "./week.js";
 
 // Turns calendar events into per-day meal counts.
 //
@@ -31,6 +31,7 @@ export function normalizeEvents(input) {
       return {
         summary: String(e.summary || "").trim(),
         location: String(e.location || ""),
+        description: String(e.description || ""),
         allDay,
         start: allDay ? null : Date.parse(s.dateTime),
         end: allDay ? null : Date.parse(en.dateTime || s.dateTime),
@@ -166,4 +167,19 @@ export function cfgFromCalendars({ weekOf, pilot = [], partner = [], settings = 
     };
   });
   return cfg;
+}
+
+// Duty-looking events in the personal calendar (e.g. "RIX prep · Report: RIX CHECKIN 11:45") on days the airBaltic
+// roster shows nothing: the roster may be stale or the duty cancelled. One line per day, for the app to show.
+const DUTY_HINT = /\b(check-?in|report:|briefing)\b/i;
+export function rosterMismatches({ pilot = [], personal = [], from, to }) {
+  const duty = new Set(normalizeEvents(pilot).filter((e) => !e.allDay).map((e) => rigaLocal(e.start).date));
+  const days = new Map();
+  normalizeEvents(personal)
+    .filter((e) => !e.allDay && DUTY_HINT.test(`${e.summary} ${e.description}`))
+    .forEach((e) => {
+      const d = rigaLocal(e.start).date;
+      if (d >= from && d <= to && !duty.has(d) && !days.has(d)) days.set(d, e.summary);
+    });
+  return [...days].map(([d, s]) => `Your personal calendar has "${s}" on ${fmtWeekday(d)}, but the airBaltic roster shows no duty that day.`);
 }

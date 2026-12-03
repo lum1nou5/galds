@@ -1,9 +1,47 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { fmtQty } from "../lib/constants.js";
 import { fmtDay } from "../lib/week.js";
 import { Accordion, Stepper } from "../ui.jsx";
 import { dietAllows } from "../lib/diet.js";
 import PushToggle from "./PushToggle.jsx";
+import { DEFAULT_EMERGENCY } from "../lib/bridge.js";
+
+const CAL = [["pilot", "Pilot roster (airBaltic)"], ["partner", "Partner's calendar"], ["personal", "Personal calendar (pickup slot only)"]];
+
+// Calendar links stay on the Mac (state/calendars.json): the phone only sends them and sees which are set.
+function CalendarLinks({ action, server }) {
+  const [status, setStatus] = useState(null);
+  const [draft, setDraft] = useState({});
+  const [msg, setMsg] = useState(null);
+  useEffect(() => {
+    if (server !== "online") return;
+    fetch("/api/calendars").then((r) => r.json()).then((j) => setStatus(j.calendars)).catch(() => {});
+  }, [server]);
+  const save = async (patch) => {
+    setMsg(null);
+    const res = await fetch("/api/calendars", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(patch) }).then((r) => r.json()).catch(() => ({ error: "Can't reach the Galds server on your Mac." }));
+    if (res.error) return setMsg(res.error);
+    setStatus(res.calendars);
+    setDraft({});
+    setMsg("Saved on the Mac.");
+  };
+  if (server !== "online") return <div className="note">Needs the Galds server on your Mac.</div>;
+  return (
+    <div style={{ display: "grid", gap: 12 }}>
+      {CAL.map(([k, label]) => (
+        <label key={k} className="field">
+          <span className="note" style={{ color: "var(--ink)" }}>{label}{status?.[k] ? " · ✓ linked" : ""}</span>
+          <div style={{ display: "flex", gap: 8 }}>
+            <input className="input" type="url" autoCapitalize="off" autoCorrect="off" spellCheck="false" value={draft[k] ?? ""} placeholder={status?.[k] ? "Linked — paste a new link to replace" : "https://… or webcal://…"} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} />
+            {status?.[k] && !draft[k] && <button className="chip-btn tap" style={{ minHeight: 44, padding: "0 12px" }} onClick={() => save({ [k]: "" })}>Remove</button>}
+          </div>
+        </label>
+      ))}
+      <button className="chip-btn tap" disabled={!Object.values(draft).some((v) => v.trim())} onClick={() => save(draft)} style={{ minHeight: 44, justifySelf: "start", padding: "0 16px" }}>Save links</button>
+      {msg && <div className="note">{msg}</div>}
+    </div>
+  );
+}
 
 const Group = ({ title, hint, children }) => (
   <div style={{ paddingTop: 16, marginTop: 16, borderTop: "0.5px solid var(--rule)" }}>
@@ -41,7 +79,7 @@ function TermList({ terms, onChange, placeholder, locked = [] }) {
   );
 }
 
-export default function Settings({ state, data, update }) {
+export default function Settings({ state, data, update, action, server }) {
   const [staple, setStaple] = useState("");
   const { settings, pantry, ratings } = state;
   const set = (patch) => update((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
@@ -88,7 +126,7 @@ export default function Settings({ state, data, update }) {
 
       <Group title="Who fills the Rimi cart" hint="When you tap Send to Rimi.">
         <div className="pill-row" style={{ marginBottom: 10 }}>
-          {[["claude", "Claude on the Mac"], ["email", "Email my shopping assistant"]].map(([via, label]) => (
+          {[["claude", "Claude on the Mac"], ["email", "Email my shopping assistant"], ["hand", "I shop myself"]].map(([via, label]) => (
             <button key={via} className="pill sm tap hit" data-on={(settings.assistant?.via || "claude") === via} aria-pressed={(settings.assistant?.via || "claude") === via}
               disabled={via === "email" && !(settings.assistant?.email || "").includes("@")}
               onClick={() => set({ assistant: { ...(settings.assistant || {}), via } })}>{label}</button>
@@ -97,7 +135,33 @@ export default function Settings({ state, data, update }) {
         <input className="input" type="email" inputMode="email" autoCapitalize="off" value={settings.assistant?.email || ""} placeholder="assistant@example.com"
           onChange={(e) => set({ assistant: { ...(settings.assistant || { via: "claude" }), email: e.target.value } })} aria-label="Shopping assistant email" />
         <div className="note" style={{ marginTop: 6 }}>
-          {(settings.assistant?.via || "claude") === "email" ? "The prepared list is emailed there; Claude doesn't fill the cart." : "Claude fills the cart in Chrome on your Mac."}
+          {{ email: "The prepared list is emailed there; Claude doesn't fill the cart.", hand: "You get a checklist with the Latvian search terms and fill the cart yourself.", claude: "Claude fills the cart in Chrome on your Mac." }[settings.assistant?.via || "claude"]}
+          {" "}If that way isn't available when you send, the list offers the next one: Claude, then email, then by hand.
+        </div>
+      </Group>
+
+      <Group title="Calendar links" hint="iCal addresses, so Galds reads the calendars itself (Sync now, and food-from-tonight orders) without waiting for Sunday's Cowork run. Google Calendar: Settings → the calendar → Secret address in iCal format.">
+        <CalendarLinks action={action} server={server} />
+      </Group>
+
+      <Group title="Food from tonight" hint="For a missed Sunday: an extra order for the days left this week.">
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <label className="field">
+            <span className="note">Latest dinner</span>
+            <input className="input" type="time" value={settings.latestDinner || "20:30"} onChange={(e) => e.target.value && set({ latestDinner: e.target.value })} />
+          </label>
+          <label className="field">
+            <span className="note">Cart to pickup, minutes</span>
+            <input className="input tnum" type="number" min="30" step="15" inputMode="numeric" value={settings.fillLeadMin ?? 120} onChange={(e) => e.target.value && set({ fillLeadMin: Math.max(30, Number(e.target.value)) })} />
+          </label>
+        </div>
+        <div className="note" style={{ margin: "14px 0 6px", color: "var(--ink)" }}>Emergency basics — long-life food added when the pantry has none. Tap to switch on or off.</div>
+        <div className="pill-row">
+          {(settings.emergency || DEFAULT_EMERGENCY).map((e, i, all) => (
+            <button key={e.n} className="pill sm tap hit" data-on={e.on !== false} aria-pressed={e.on !== false} onClick={() => set({ emergency: all.map((x, j) => (j === i ? { ...x, on: x.on === false } : x)) })}>
+              {e.n} · {fmtQty(e.q)} {e.u}
+            </button>
+          ))}
         </div>
       </Group>
 

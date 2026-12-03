@@ -49,11 +49,11 @@ function useOrder({ state, listText, server, action, nothingToBuy }) {
 
 const RIMI_CART = "https://www.rimi.lv/e-veikals/lv/apskati-pirms-maksa";
 
-// Pickup line for the list: the Sunday before the planned week and the suggested (or booked) slot.
-function pickupText(pickup, weekOf, booked) {
-  const date = addDays(weekOf, -1);
+// Pickup line for the list: the order's pickup day (the Sunday before a regular week) and the suggested (or booked) slot.
+function pickupText(pickup, weekOf, booked, pickupDate) {
+  const date = pickupDate || addDays(weekOf, -1);
   if (booked?.weekOf === weekOf) return `Pickup booked · ${slotLabel(booked)}`;
-  if (!pickup || pickup.date !== date) return `Pickup Sun ${fmtDay(date)}`;
+  if (!pickup || pickup.date !== date) return `Pickup ${dayWord(date)} ${fmtDay(date)}`;
   if (pickup.status === "book") return `Pickup ${pickup.label} · suggested from ${pickup.from}, you book it when you pay`;
   return `Pickup ${pickup.label} · no suggestion (${pickup.reason})`;
 }
@@ -126,6 +126,7 @@ function OrderStatus({ o, booked, onBook }) {
       <b>Sent to your shopping assistant</b>
       <div>Emailed to {order.sentTo} {when(order.sentAt)}. It fills the Rimi cart; then book the slot and pay in <a href={RIMI_CART} target="_blank" rel="noreferrer" className="state-ok" style={{ fontWeight: 700 }}>Rimi</a>.</div>
     </>);
+  if (order.status === "manual") return null; // the checklist below says it all
   if (order.status === "filling") return box("wait", "clock", <><b>Filling your Rimi cart…</b><div>Cowork is adding the items now.</div></>);
   if (order.status === "error") return box("err", "warn", <><b>Cart not filled</b><div>{order.error}</div></>);
   if (order.status === "filled") {
@@ -154,13 +155,90 @@ function OrderStatus({ o, booked, onBook }) {
   return null;
 }
 
-export default function RimiList({ state, rows, update, action, server }) {
+const rimiSearch = (term) => `https://www.rimi.lv/e-veikals/lv/meklesana?query=${encodeURIComponent(term)}`;
+
+// Shopping by hand: the sent list as a checklist with the Latvian search term for each item.
+function ManualList({ order, onTick, onBook, busy }) {
+  const items = order.json?.items || [];
+  const got = order.got || {};
+  const done = items.filter((i) => got[i.name]).length;
+  return (
+    <div style={{ display: "grid", gap: 10 }}>
+      {box(done === items.length && items.length ? "ok" : "wait", done === items.length && items.length ? "check" : "clock", <>
+        <b>Shopping it yourself · {done} of {items.length} in the cart</b>
+        <div>Tap an item's search to open it in Rimi, add it, then tick it here. Book a slot and pay in <a href={RIMI_CART} target="_blank" rel="noreferrer" className="state-ok" style={{ fontWeight: 700 }}>Rimi</a> when you're done.</div>
+        <div className="note" style={{ marginTop: 6, color: "var(--ink)" }}>Paid? <button className="text-btn tap" onClick={onBook} style={{ padding: 0 }}>Enter the pickup slot</button>.</div>
+      </>)}
+      <div className="card rows" style={{ boxShadow: "inset 0 0 0 0.5px var(--rule)" }}>
+        {items.map((i) => {
+          const on = !!got[i.name];
+          const qty = i.packs && i.packLabel ? `${i.packs} × ${i.packLabel}` : i.targetKg ? `≈ ${String(i.targetKg).replace(".", ",")} kg` : `${fmtQty(i.need.qty)} ${i.need.unit}`;
+          return (
+            <div key={i.name} className="list-row" data-done={on} style={{ gap: 10 }}>
+              <button className="check tap hit" data-on={on} aria-pressed={on} aria-label={`${i.name} in the cart`} disabled={busy} onClick={() => onTick(i.name, !on)}>
+                <Icon name="check" size={14} stroke={2.6} />
+              </button>
+              <span style={{ minWidth: 0, flex: 1 }}>
+                <span className="name">{i.name}</span>
+                <span className="note" style={{ display: "block", marginTop: 2 }}>
+                  {qty}
+                  {i.search && <> · <a href={rimiSearch(i.search)} target="_blank" rel="noreferrer" className="state-ok" style={{ fontWeight: 600 }}>{i.search}</a></>}
+                  {i.note ? ` · ${i.note}` : ""}
+                </span>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const VIA = [["email", "Assistant"], ["claude", "Claude on Mac"], ["hand", "Myself"]];
+
+// Who fills the cart, with what's available right now (GET /api/fill/options).
+function useFillOptions(server, preferred) {
+  const [opts, setOpts] = useState(null);
+  const [via, setVia] = useState(null);
+  useEffect(() => {
+    if (server !== "online") return;
+    let live = true;
+    fetch("/api/fill/options").then((r) => r.json()).then((j) => live && setOpts(j)).catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [server, preferred]);
+  const ok = (k) => (k === "hand" ? true : !!opts?.[k]?.ok);
+  // The preferred way if it works, else the next one down the chain: Claude → email → by hand.
+  const fallback = [preferred, "claude", "email", "hand"].find((k) => k && ok(k)) || "hand";
+  const chosen = via && ok(via) ? via : opts ? fallback : preferred || "email";
+  return { opts, via: chosen, setVia, ok };
+}
+
+function FillChooser({ f }) {
+  if (!f.opts) return null;
+  const reason = (k) => f.opts[k]?.reason;
+  const down = VIA.filter(([k]) => !f.ok(k));
+  return (
+    <div style={{ display: "grid", gap: 6 }}>
+      <div className="label">Who fills the cart</div>
+      <div className="pill-row" style={{ gap: 6 }}>
+        {VIA.map(([k, label]) => (
+          <button key={k} className="pill sm tap hit" data-on={f.via === k} aria-pressed={f.via === k} disabled={!f.ok(k)} onClick={() => f.setVia(k)}>{label}</button>
+        ))}
+      </div>
+      {down.length > 0 && <div className="note">{down.map(([k, label]) => `${label}: ${reason(k)}`).join(" · ")}</div>}
+    </div>
+  );
+}
+
+export default function RimiList({ slot = "main", state, rows, update, action, server }) {
   const [copied, flashCopied] = useFlash();
   const [exported, flashExported] = useFlash();
   const [shared, flashShared] = useFlash();
   // Share sheet (e.g. to your Grok app); falls back to copying where sharing isn't available.
   const shareList = async () => {
-    const text = buildShareText({ rows, weekOf: state.weekOf, pickup: state.pickup });
+    const text = buildShareText({ rows, weekOf: state.weekOf, pickup: state.pickup, pickupDate: state.pickupDate, range: state.range, today: todayIso() });
     if (navigator.share) {
       try {
         await navigator.share({ title: "Rimi shopping list", text });
@@ -184,11 +262,13 @@ export default function RimiList({ state, rows, update, action, server }) {
   const buyCount = toBuy(rows).length;
   const overBudget = settings.budget && est.total > settings.budget;
   const o = useOrder({ state, listText, server, action, nothingToBuy: buyCount === 0 });
+  const f = useFillOptions(server, settings.assistant?.via);
+  const send = () => o.run("/api/approve", { slot, via: f.via });
   const [booking, setBooking] = useState(false);
   const { booked } = state;
   const bookedHere = booked?.weekOf === state.weekOf;
   // Last week's booked pickup is still ahead (e.g. Sunday morning, after the next week was planned).
-  const bookedEarlier = booked && !bookedHere && booked.date >= todayIso() ? booked : null;
+  const bookedEarlier = slot === "main" && booked && !bookedHere && booked.weekOf !== state.bridge?.weekOf && booked.date >= todayIso() ? booked : null;
   const bookInitial = (() => {
     if (bookedHere) return { from: booked.from, to: booked.to };
     const s = parseSlot(o.order.result?.suggestedSlot);
@@ -196,8 +276,9 @@ export default function RimiList({ state, rows, update, action, server }) {
     const from = state.pickup?.status === "book" ? state.pickup.from : "14:00";
     return { from, to: plusHours(from, 2) };
   })();
+  const listSlot = slot;
   const saveBooking = async (slot) => {
-    if (await o.run("/api/order/booked", slot)) setBooking(false);
+    if (await o.run("/api/order/booked", { ...slot, slot: listSlot })) setBooking(false);
   };
 
   // Hide the floating bar while the in-list order panel is on screen.
@@ -236,7 +317,7 @@ export default function RimiList({ state, rows, update, action, server }) {
             : "Tick what you already have"}
           {overBudget ? ` · over your ${money(settings.budget)} budget` : ""}
         </div>
-        <div className="note" style={{ marginTop: 2 }}>🚗 {pickupText(state.pickup, state.weekOf, booked)}</div>
+        <div className="note" style={{ marginTop: 2 }}>🚗 {pickupText(state.pickup, state.weekOf, booked, state.pickupDate)}</div>
       </div>
 
       {bookedEarlier && <div style={{ marginBottom: 14 }}><BookedCard booked={bookedEarlier} /></div>}
@@ -274,19 +355,25 @@ export default function RimiList({ state, rows, update, action, server }) {
         ) : (
           <OrderStatus o={o} booked={booked} onBook={() => setBooking(true)} />
         )}
+        {!booking && o.current && o.order.status === "manual" && (
+          <ManualList order={o.order} busy={o.busy} onBook={() => setBooking(true)} onTick={(name, on) => o.run("/api/order/tick", { slot, name, on })} />
+        )}
+        {o.showSend && server === "online" && <FillChooser f={f} />}
         {o.changed && <div className="notice wait">The list changed after you sent it. Send it again to update the order.</div>}
         {o.showSend && (
-          <button className="btn tap" disabled={!o.canSend} onClick={() => o.run("/api/approve")}>{o.sendLabel}</button>
+          <button className="btn tap" disabled={!o.canSend} onClick={send}>{f.via === "hand" && !o.busy ? "Shop it myself" : o.sendLabel}</button>
         )}
-        {o.current && ["approved", "filling", "error", "sent"].includes(o.order.status) && !o.changed && (
-          <button className="text-btn tap" disabled={o.busy} onClick={() => o.run("/api/order/cancel")} style={{ justifySelf: "start" }}>Cancel order</button>
+        {o.current && ["approved", "filling", "error", "sent", "manual"].includes(o.order.status) && !o.changed && (
+          <button className="text-btn tap" disabled={o.busy} onClick={() => o.run("/api/order/cancel", { slot })} style={{ justifySelf: "start" }}>Cancel order</button>
         )}
         {o.error && <div className="note" style={{ color: "var(--danger)", whiteSpace: "pre-line" }}>{o.error}</div>}
         <p className="note" style={{ margin: 0 }}>
           {server === "online"
-            ? settings.assistant?.via === "email"
-              ? `Send to Rimi emails this list to ${settings.assistant.email}, your shopping assistant.`
-              : "Cowork on your Mac fills the Rimi cart from this list. It never books a slot, checks out or pays."
+            ? f.via === "email"
+              ? `Send to Rimi emails this list to ${f.opts?.email?.to || settings.assistant?.email}, your shopping assistant.`
+              : f.via === "hand"
+                ? "You fill the Rimi cart yourself from a checklist with the Latvian search terms."
+                : "Claude on your Mac fills the Rimi cart from this list (or Cowork's next run). It never books a slot, checks out or pays."
             : server === "offline"
               ? "Not connected to the Galds server on your Mac, so sending is off. Export .txt still works."
               : "Connecting…"}
@@ -297,6 +384,8 @@ export default function RimiList({ state, rows, update, action, server }) {
         <div className="info">
           {barState === "placed" && bookedHere ? (
             booked.date < todayIso() ? <><b className="state-ok">✓ Picked up</b>{fmtWeekday(booked.date)}</> : <><b className="state-ok">✓ Pickup booked</b>{slotLabel(booked)}</>
+          ) : barState === "manual" ? (
+            <><b className="state-wait">Shopping by hand</b>{Object.keys(o.order.got || {}).length} of {o.order.json?.items?.length || 0} in the cart</>
           ) : barState === "sent" ? (
             <><b className="state-ok">✓ Sent to assistant</b>{o.order.sentTo}</>
           ) : barState === "filled" ? (
@@ -310,7 +399,7 @@ export default function RimiList({ state, rows, update, action, server }) {
           )}
         </div>
         {o.showSend ? (
-          <button className="btn tap" disabled={!o.canSend} onClick={() => o.run("/api/approve")}>{o.sendLabel}</button>
+          <button className="btn tap" disabled={!o.canSend} onClick={send}>{f.via === "hand" && !o.busy ? "Shop it myself" : o.sendLabel}</button>
         ) : (
           <button className="btn tap" onClick={() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>Details</button>
         )}

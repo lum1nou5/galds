@@ -33,8 +33,11 @@ export function changeWeek(state, data, weekOf, today = todayIso()) {
   return { ...state, weekOf, cooking };
 }
 
-// The week that contains `date`: the main plan or the kept cooking week.
+// The week that contains `date`: a bridging "food from tonight" order covering it, the main plan or the kept cooking week.
 export function weekFor(state, date = todayIso()) {
+  const b = state.bridge;
+  if (b?.plan && b.range && b.range.from <= date && date <= b.range.to && dayOf(b.weekOf, date))
+    return { key: "bridge", weekOf: b.weekOf, cfg: b.cfg, plan: b.plan, recipes: b.order?.recipes };
   if (state.plan && dayOf(state.weekOf, date)) return { key: "main", weekOf: state.weekOf, cfg: state.cfg, plan: state.plan };
   const c = state.cooking;
   if (c?.plan && dayOf(c.weekOf, date)) return { key: "cooking", weekOf: c.weekOf, cfg: c.cfg, plan: c.plan, recipes: c.recipes };
@@ -82,8 +85,9 @@ export function madeInstead(plan, group, day, otherId, madeDays = []) {
   return { ...plan, [group]: next };
 }
 
-// Apply a change to the plan of the week with this weekOf (main or cooking).
-export function updateWeekPlan(state, weekOf, fn) {
+// Apply a change to the plan of the week with this weekOf (main or cooking), or of the bridge (key "bridge").
+export function updateWeekPlan(state, weekOf, fn, key = null) {
+  if (key === "bridge") return state.bridge?.plan ? { ...state, bridge: { ...state.bridge, plan: fn(state.bridge.plan) } } : state;
   if (state.weekOf === weekOf && state.plan) return { ...state, plan: fn(state.plan) };
   if (state.cooking?.weekOf === weekOf) return { ...state, cooking: { ...state.cooking, plan: fn(state.cooking.plan) } };
   return state;
