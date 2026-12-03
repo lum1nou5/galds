@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useGalds } from "./useGalds.js";
 import { planWeek, swapInPlan, planIsStale } from "./lib/planner.js";
 import { shoppingRows } from "./lib/shopping.js";
@@ -63,11 +63,21 @@ export default function App() {
 
   const ctx = (s, d = data) => ({ filters: s.filters, data: d, ratings: s.ratings, history: s.history, diet: s.settings.diet, leftovers: leftoverNames(s.fridge, todayIso()) });
   const planAgain = () => update((s) => ({ ...s, plan: planWeek({ ...ctx(s), cfg: s.cfg, locks: s.locks }) }));
+  // Recipes each meal slot has already shown while swapping (this session), so Swap doesn't bounce between favourites.
+  const shown = useRef(new Map());
   const swap = (group, idx, slot = "main") =>
     updFor(slot)((s) => {
       const locks = { ...s.locks };
-      if (group === "blocks") s.plan.blocks[idx].days.forEach((d) => delete locks[d]);
-      return { ...s, locks, plan: swapInPlan({ ...ctx(s, slotData(slot)), plan: s.plan, group, idx }) };
+      const entry = s.plan[group][idx];
+      if (group === "blocks") entry.days.forEach((d) => delete locks[d]);
+      const key = `${slot}|${s.weekOf}|${group}|${entry.days.join()}`;
+      const seen = shown.current.get(key) || new Set();
+      seen.add(entry.id);
+      const plan = swapInPlan({ ...ctx(s, slotData(slot)), plan: s.plan, group, idx, skip: [...seen] });
+      const pick = plan[group][idx].id;
+      // Everything has been shown once: start the round again.
+      shown.current.set(key, seen.has(pick) ? new Set([entry.id]) : seen.add(pick));
+      return { ...s, locks, plan };
     });
   // The week being cooked: today's meals, "made" marks, and (once next week is planned) its own tab.
   const today = todayIso();

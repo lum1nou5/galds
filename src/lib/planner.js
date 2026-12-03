@@ -162,22 +162,26 @@ export function planWeek({ cfg, filters, data, ratings = {}, history = [], locks
 }
 
 // Swap one entry in a plan group ("blocks" | "breakfasts" | "snacks") for a different recipe.
-export function swapInPlan({ plan, group, idx, filters, data, ratings = {}, history = [], diet, leftovers = [], rng = Math.random }) {
+// skip: recipes already shown in this slot by earlier swaps, so tapping Swap goes through every option
+// before any comes back (once all have been shown it starts over).
+export function swapInPlan({ plan, group, idx, filters, data, ratings = {}, history = [], diet, leftovers = [], skip = [], rng = Math.random }) {
   const entry = plan[group][idx];
   const usedIds = plan[group].map((b) => b.id);
   let pool;
   if (group === "blocks") {
     const multi = entry.days.length > 1;
     pool = (multi ? batchPool(data, filters, ratings, diet) : dinnerPool(data.dinners, filters, ratings, diet)).filter((r) => r.id !== entry.id);
-    // Swapping a vegetarian dinner keeps the week at the minimum number of vegetarian days.
+    // Swapping a vegetarian dinner keeps the week at the minimum number of vegetarian days
+    // (scaled down for a plan shorter than a week, e.g. a Thu–Sun food-from-tonight order).
     const totalDays = plan.blocks.reduce((n, b) => n + b.days.length, 0);
-    const need = Math.min(diet?.minVeg || 0, totalDays);
+    const need = Math.min(Math.round(((diet?.minVeg || 0) * Math.min(totalDays, 7)) / 7), totalDays);
     if (isVeg(data, entry.id) && vegDays(plan.blocks, data) - entry.days.length < need) pool = pool.filter((r) => r.veg);
   } else {
     pool = (group === "breakfasts" ? breakfastPool(data, ratings, diet) : snackPool(data, ratings, diet)).filter((r) => r.id !== entry.id);
   }
   const unused = pool.filter((r) => !usedIds.includes(r.id));
-  const list = unused.length ? unused : pool;
+  const fresh = unused.filter((r) => !skip.includes(r.id));
+  const list = fresh.length ? fresh : unused.length ? unused : pool;
   if (!list.length) return plan;
   const ctx = ctxFor({ ratings, history, filters, diet, leftovers });
   const lib = group === "blocks" ? data.dinners : group === "breakfasts" ? data.breakfasts : data.snacks;

@@ -202,3 +202,26 @@ test("bridge state survives sanitizing and is dropped after its Sunday", () => {
   assert.ok(kept.bridge?.plan);
   assert.ok(DAYS.every((d) => kept.bridge.cfg[d]));
 });
+
+test("swap goes through every option before repeating, and a short plan needs fewer veg days", async () => {
+  const { swapInPlan } = await import("../src/lib/planner.js");
+  const diet = { ...base().settings.diet, minVeg: 2 };
+  const filters = { vegOnly: false, quickOnly: false, mealPrep: true, prepSize: 2, lessWaste: false };
+  const veg = data.dinners.find((r) => r.veg && r.batch);
+  // Thu–Sun with one veg block of 2 days: 2 × 4/7 rounds to 1, so a non-veg swap is still too few...
+  const short = { blocks: [{ days: ["Thu"], id: "quesadilla" }, { days: ["Fri", "Sat"], id: veg.id }, { days: ["Sun"], id: "stirfry" }], breakfasts: [], snacks: [] };
+  for (let i = 0; i < 10; i++) assert.ok(data.dinners.find((r) => r.id === swapInPlan({ plan: short, group: "blocks", idx: 1, filters, data, diet, rng: seeded(i + 1) }).blocks[1].id).veg);
+  // ...but with another veg dinner in the plan the minimum is met, so any batch dinner can come.
+  const vegQuick = data.dinners.find((r) => r.veg && !r.batch).id;
+  const ok = { ...short, blocks: [{ days: ["Thu"], id: vegQuick }, ...short.blocks.slice(1)] };
+  const picks = new Set(Array.from({ length: 30 }, (_, i) => swapInPlan({ plan: ok, group: "blocks", idx: 1, filters, data, diet, rng: seeded(i + 1) }).blocks[1].id));
+  assert.ok([...picks].some((id) => !data.dinners.find((r) => r.id === id).veg), "non-veg allowed");
+  // Skip: no repeats until the pool is used up.
+  let plan = { blocks: [{ days: ["Fri", "Sat"], id: "bolognese" }], breakfasts: [], snacks: [] };
+  const seen = ["bolognese"];
+  for (let i = 0; i < 8; i++) {
+    plan = swapInPlan({ plan, group: "blocks", idx: 0, filters, data, diet: { ...diet, minVeg: 0 }, skip: seen, rng: seeded(i + 7) });
+    assert.ok(!seen.includes(plan.blocks[0].id), `repeat after ${i + 1} swaps`);
+    seen.push(plan.blocks[0].id);
+  }
+});
