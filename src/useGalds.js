@@ -30,6 +30,26 @@ const writeLocal = (state) => {
   } catch {}
 };
 
+// The build this page runs (its hashed script), and a check whether the Mac now serves a newer one.
+// Only for the built app: the dev server's /src/main.jsx never matches.
+const BUILD_RE = /\/assets\/index-[\w-]+\.js/;
+const BUILD = (() => {
+  const s = typeof document !== "undefined" && [...document.scripts].find((x) => BUILD_RE.test(x.src));
+  return s ? new URL(s.src).pathname : null;
+})();
+async function servedBuild() {
+  const res = await fetch("/", { cache: "no-store" });
+  return res.ok ? ((await res.text()).match(BUILD_RE)?.[0] ?? null) : null;
+}
+// Reload at most once per new build, so a page that keeps getting the old one can't loop.
+function reloadFor(build) {
+  try {
+    if (sessionStorage.getItem("galds:reloadedFor") === build) return;
+    sessionStorage.setItem("galds:reloadedFor", build);
+  } catch {}
+  window.location.reload();
+}
+
 async function call(method, url, body) {
   const res = await fetch(url, {
     method,
@@ -86,7 +106,12 @@ export function useGalds() {
       setServer("online");
     } catch {
       setServer("offline");
+      return;
     }
+    // A newer Galds on the Mac (after an update): load it, once nothing is waiting to be saved.
+    if (!BUILD) return;
+    const served = await servedBuild().catch(() => null);
+    if (served && served !== BUILD && !timer.current && !inFlight.current) reloadFor(served);
   }, [adopt]);
 
   useEffect(() => {
