@@ -147,7 +147,7 @@
     "tags": ["one pot"],
     "ingredients": [
       { "n": "Chicken breast", "q": 250, "u": "g", "c": "Meat & poultry" },
-      { "n": "Curry paste", "q": 3, "u": "tbsp", "c": "Pantry" },
+      { "n": "Curry powder", "q": 2, "u": "tbsp", "c": "Pantry" },
       { "n": "Coconut milk", "q": 400, "u": "ml", "c": "Pantry" },
       { "n": "Onion", "q": 1, "u": "pcs", "c": "Produce" },
       { "n": "Bell pepper", "q": 1, "u": "pcs", "c": "Produce" },
@@ -155,7 +155,7 @@
     ],
     "steps": [
       "Cook rice. Brown chicken pieces, set aside.",
-      "Fry onion and pepper, add curry paste, then coconut milk.",
+      "Fry onion and pepper, add curry powder, then coconut milk.",
       "Return chicken, simmer 10 min."
     ]
   },
@@ -441,7 +441,7 @@
     "ingredients": [
       { "n": "Chicken breast", "q": 230, "u": "g", "c": "Meat & poultry" },
       { "n": "Egg noodles", "q": 160, "u": "g", "c": "Pantry" },
-      { "n": "Broccoli", "q": 300, "u": "g", "c": "Produce" },
+      { "n": "Frozen broccoli", "q": 300, "u": "g", "c": "Frozen" },
       { "n": "Carrots", "q": 150, "u": "g", "c": "Produce" },
       { "n": "Soy sauce", "q": 4, "u": "tbsp", "c": "Pantry" },
       { "n": "Garlic", "q": 3, "u": "cloves", "c": "Produce" },
@@ -449,7 +449,7 @@
     ],
     "steps": [
       "Boil noodles. Cut chicken into thin strips and sear hot and fast until cooked.",
-      "Stir-fry vegetables with garlic and ginger.",
+      "Stir-fry the carrots and the broccoli (straight from frozen) with garlic and ginger.",
       "Toss everything with soy and a splash of noodle water."
     ]
   },
@@ -487,12 +487,12 @@
       { "n": "Canned chickpeas", "q": 400, "u": "g", "c": "Pantry" },
       { "n": "Fresh spinach", "q": 150, "u": "g", "c": "Produce" },
       { "n": "Coconut milk", "q": 400, "u": "ml", "c": "Pantry" },
-      { "n": "Curry paste", "q": 3, "u": "tbsp", "c": "Pantry" },
+      { "n": "Curry powder", "q": 2, "u": "tbsp", "c": "Pantry" },
       { "n": "Onion", "q": 1, "u": "pcs", "c": "Produce" },
       { "n": "Rice", "q": 140, "u": "g", "c": "Pantry" }
     ],
     "steps": [
-      "Fry onion, add curry paste for 1 min.",
+      "Fry onion, add curry powder for 1 min.",
       "Add chickpeas and coconut milk; simmer 15 min.",
       "Wilt in spinach. Serve over rice."
     ]
@@ -552,7 +552,7 @@
     "ingredients": [
       { "n": "Firm tofu", "q": 300, "u": "g", "c": "Dairy & eggs" },
       { "n": "Flour", "q": 20, "u": "g", "c": "Pantry" },
-      { "n": "Broccoli", "q": 300, "u": "g", "c": "Produce" },
+      { "n": "Frozen broccoli", "q": 300, "u": "g", "c": "Frozen" },
       { "n": "Eggs", "q": 1, "u": "pcs", "c": "Dairy & eggs" },
       { "n": "Rice", "q": 140, "u": "g", "c": "Pantry" },
       { "n": "Soy sauce", "q": 4, "u": "tbsp", "c": "Pantry" },
@@ -563,7 +563,7 @@
     "steps": [
       "Cook rice. Pat the tofu dry, cut into cubes and toss in flour.",
       "Fry the tofu in oil until crisp on all sides, 8–10 min; set aside.",
-      "Stir-fry broccoli with garlic and ginger, push it aside and scramble the eggs.",
+      "Stir-fry the broccoli straight from frozen with garlic and ginger, push it aside and scramble the eggs.",
       "Return the tofu, toss everything with soy sauce and serve over rice."
     ]
   },
@@ -602,7 +602,7 @@
     "tags": ["oven", "high protein"],
     "ingredients": [
       { "n": "Lasagne sheets", "q": 160, "u": "g", "c": "Pantry" },
-      { "n": "Cottage cheese (biezpiens)", "q": 300, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Cottage cheese 0.5% (biezpiens)", "q": 300, "u": "g", "c": "Dairy & eggs" },
       { "n": "Fresh spinach", "q": 300, "u": "g", "c": "Produce" },
       { "n": "Eggs", "q": 1, "u": "pcs", "c": "Dairy & eggs" },
       { "n": "Canned tomatoes", "q": 400, "u": "g", "c": "Pantry" },

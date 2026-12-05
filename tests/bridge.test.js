@@ -75,8 +75,8 @@ test("approving the bridge carries its spare packs into the next order; cancelli
   assert.equal(s.order.status, "none");
   assert.ok(s.carry && s.carry.date === THU);
   assert.equal(focusSlot(s), "bridge");
-  // The bridge's brief says pickup is today.
-  assert.match(s.bridge.order.brief, /TODAY/);
+  // The bridge's brief names its own days (and says TODAY when the pickup is today).
+  assert.match(s.bridge.order.brief, /for Thu 3 Dec – Sun 6 Dec/);
   assert.equal(s.bridge.order.json.pickupDate, THU);
   assert.deepEqual(s.bridge.order.json.range, { from: THU, to: "2026-12-06" });
   // The emergency basics are on the bridge's list (pantry is empty).

@@ -47,7 +47,7 @@ export function pantryStock(n, pantry, products, today) {
 }
 
 // One row per ingredient with everything the UI, the exports and the Rimi skill need.
-// Weekly "just for me" extras from the diet settings (e.g. the pilot's prosciutto), merged into the list.
+// Weekly extras from the diet settings (the pilot's prosciutto, apples every week…), merged into the list.
 function withExtras(items, settings, cfg) {
   const out = items.map((i) => ({ ...i }));
   (settings.diet?.extras || []).filter((e) => extraApplies(e, cfg)).forEach((e) => {
@@ -203,6 +203,7 @@ export function buildListJson({ plan, cfg, rows, data, weekOf, today, pickup = n
         targetKg: r.targetKg ?? null,
         note: r.product?.note || null,
         preferred: r.product?.preferred || null,
+        favourites: r.product?.favourites || null,
         variety: r.product?.variety ? Math.ceil(r.buy) : null,
         extra: !!r.extra,
         inFridge: r.fridgeQty ?? null,
@@ -269,10 +270,12 @@ export function buildShareText({ rows, weekOf, pickup, pickupDate = null, range 
       const bits = [];
       if (p.lv) bits.push(`search "${p.lv}"`);
       if (r.targetKg) bits.push(`loose, about ${r.targetKg} kg`);
-      if (p.preferred?.length) bits.push(`one of: ${p.preferred.map((x) => x.name).join(" / ")}`);
+      // favourites: a basket of specific products (e.g. the snack yoghurts), all of them, with counts.
+      if (p.favourites?.length) bits.push(`our favourites: ${p.favourites.map((f) => (f.qty > 1 ? `${f.name} ×${f.qty}` : f.name)).join(" / ")}`);
+      else if (p.preferred?.length) bits.push(`one of: ${p.preferred.map((x) => x.name).join(" / ")}`);
       else if (p.product) bits.push(`usually "${p.product}"`);
-      if (p.variety) bits.push(`${fmtQty(r.buy)} different flavours, not plain`);
-      if (p.note && !p.preferred?.length && !p.variety) bits.push(p.note);
+      if (p.variety && !p.favourites?.length) bits.push(`${fmtQty(r.buy)} different flavours, not plain`);
+      if (p.note && (p.favourites?.length || (!p.preferred?.length && !p.variety))) bits.push(p.note);
       const qty = r.u === "g" || r.u === "ml" ? Math.ceil(r.buy) : fmtQty(r.buy);
       lines.push(`• ${r.n} — ${qty} ${r.u}${bits.length ? ` (${bits.join("; ")})` : ""}`);
     });

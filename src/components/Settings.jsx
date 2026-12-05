@@ -188,7 +188,7 @@ export default function Settings({ state, data, update, action, server }) {
 
         {diet.extras.length > 0 && (
           <>
-            <div className="note" style={{ margin: "16px 0 6px", color: "var(--ink)" }}>Every week, just for me — tap to switch on or off</div>
+            <div className="note" style={{ margin: "16px 0 6px", color: "var(--ink)" }}>Every week — tap to switch on or off</div>
             <div className="pill-row">
               {diet.extras.map((e, i) => (
                 <button key={e.n} className="pill sm tap hit" data-on={e.on} aria-pressed={e.on} onClick={() => setDiet({ extras: diet.extras.map((x, j) => (j === i ? { ...x, on: !x.on } : x)) })}>

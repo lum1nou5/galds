@@ -75,10 +75,10 @@ test("pantry remembers long-life leftovers and covers next week", () => {
   assert.equal(rice.leftover, 260);
   const pantry = pantryAfterOrder({ rows, pantry: {}, products: data.products, today: "2026-10-18" });
   assert.deepEqual(pantry.Rice, { at: "2026-10-18", qty: 260, u: "g" });
-  assert.equal(pantry["Curry paste"].qty, null); // no pack size known -> "plenty"
+  assert.equal(pantry["Curry powder"].qty, null); // no pack size known -> "plenty"
   const next = shoppingRows({ plan, cfg, data, state: { ...state, pantry }, today: "2026-10-25" });
   assert.equal(next.find((r) => r.n === "Rice").haveReason, "pantry");
-  assert.equal(next.find((r) => r.n === "Curry paste").haveReason, "pantry");
+  assert.equal(next.find((r) => r.n === "Curry powder").haveReason, "pantry");
   assert.ok(!toBuy(next).some((r) => r.n === "Chicken breast" && r.have), "fresh meat is never assumed");
   // Long after its shelf life the pantry entry no longer counts.
   const later = shoppingRows({ plan, cfg, data, state: { ...state, pantry }, today: "2027-03-01" });
@@ -439,4 +439,21 @@ test("assistant by email: an emailed order is 'sent' and carries the brief; book
   assert.equal(sent.order.status, "sent");
   assert.equal(markBooked(sent, { from: "14:00", to: "16:00", source: "rimi" }).order.status, "placed");
   assert.deepEqual(sanitizeState({ ...defaultState(), settings: { assistant: { via: "email", email: "" } } }).settings.assistant, { via: "claude", email: "" });
+});
+
+test("household favourites: frozen broccoli, curry powder, two cottage cheeses, the snack basket", async () => {
+  const { buildShareText, buildListJson } = await import("../src/lib/shopping.js");
+  const all = [...data.dinners, ...data.breakfasts, ...data.snacks].flatMap((r) => r.ingredients.map((i) => i.n));
+  for (const gone of ["Broccoli", "Curry paste", "Cottage cheese (biezpiens)"]) assert.ok(!all.includes(gone), `${gone} is gone`);
+  assert.equal(data.breakfasts.find((r) => r.id === "biezpiens_pancakes").ingredients[0].n, "Cottage cheese 9% (biezpiens)");
+  const plan = { blocks: [{ days: ["Mon"], id: "curry" }], breakfasts: [], snacks: [] };
+  const cfg = Object.fromEntries(DAYS.map((d) => [d, { dinner: d === "Mon" ? 2 : 0, breakfast: 0, snack: 0 }]));
+  const state = { ...defaultState(), settings: { ...defaultState().settings, diet: { ...defaultState().settings.diet, extras: [{ n: "Protein yoghurt or pudding", q: 7, u: "pcs", c: "Dairy & eggs", on: true }, { n: "Apple", q: 5, u: "pcs", c: "Produce", on: true }] } } };
+  const rows = shoppingRows({ plan, cfg, data, state, today: "2026-12-05" });
+  const brief = buildShareText({ rows, weekOf: "2026-12-07", pickup: null });
+  assert.match(brief, /our favourites: Fit protein yoghurt, blueberry \/ Fit! protein pudding, vanilla 150 g ×2 \//);
+  assert.match(brief, /never a ready-made curry sauce or paste/);
+  assert.match(brief, /Apple — 5 pcs \(search "āboli royal gala"; loose, about 1 kg;/);
+  const json = buildListJson({ plan, cfg, rows, data, weekOf: "2026-12-07", today: "2026-12-05", pickup: null });
+  assert.equal(json.items.find((i) => i.name === "Protein yoghurt or pudding").favourites.length, 6);
 });

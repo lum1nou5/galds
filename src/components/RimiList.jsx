@@ -11,10 +11,11 @@ const when = (iso) =>
 function rowHint(r) {
   if (r.haveReason === "fridge") return `${fmtQty(r.fridgeQty)} ${r.u} in the fridge`;
   if (r.haveReason === "pantry") return r.pantryQty === null || r.pantryQty === undefined ? "In pantry" : `${fmtQty(r.pantryQty)} ${r.u} in pantry`;
-  if (r.have) return r.extra ? "Weekly extra, just for you" : "";
-  const bits = r.extra ? ["Weekly extra, just for you"] : [];
+  if (r.have) return r.extra ? "Every week" : "";
+  const bits = r.extra ? ["Every week"] : [];
   if (r.extraQ) bits.push(`incl. ${fmtQty(r.extraQ)} ${r.u} weekly extra`);
-  if (r.product?.variety) bits.push(`${fmtQty(r.buy)} different flavours`);
+  if (r.product?.favourites?.length) bits.push(`Favourites: ${r.product.favourites.map((f) => `${f.name.replace(/\s\d+\s?g$/, "")}${f.qty > 1 ? ` ×${f.qty}` : ""}`).join(" / ")}`);
+  else if (r.product?.variety) bits.push(`${fmtQty(r.buy)} different flavours`);
   if (r.product?.preferred?.length) bits.push(`Your breads: ${r.product.preferred.map((p) => p.name.split(" ").slice(0, 2).join(" ")).join(", ")}`);
   if (r.pantryQty > 0) bits.push(`${fmtQty(r.pantryQty)} ${r.u} in pantry`);
   if (r.fridgeQty > 0) bits.push(`${fmtQty(r.fridgeQty)} ${r.u} in the fridge`);

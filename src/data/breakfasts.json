@@ -21,7 +21,7 @@
     "time": 20,
     "protein": "~27 g",
     "ingredients": [
-      { "n": "Cottage cheese (biezpiens)", "q": 250, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Cottage cheese 9% (biezpiens)", "q": 250, "u": "g", "c": "Dairy & eggs" },
       { "n": "Eggs", "q": 1, "u": "pcs", "c": "Dairy & eggs" },
       { "n": "Flour", "q": 40, "u": "g", "c": "Pantry" },
       { "n": "Sour cream", "q": 60, "u": "g", "c": "Dairy & eggs" },
@@ -111,7 +111,7 @@
     "time": 5,
     "protein": "~27 g",
     "ingredients": [
-      { "n": "Cottage cheese (biezpiens)", "q": 250, "u": "g", "c": "Dairy & eggs" },
+      { "n": "Cottage cheese 0.5% (biezpiens)", "q": 250, "u": "g", "c": "Dairy & eggs" },
       { "n": "Radishes", "q": 1, "u": "bunch", "c": "Produce" },
       { "n": "Cucumber", "q": 0.5, "u": "pcs", "c": "Produce" },
       { "n": "Fresh dill", "q": 0.5, "u": "bunch", "c": "Produce" },
