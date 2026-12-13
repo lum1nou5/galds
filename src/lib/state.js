@@ -26,6 +26,7 @@ export const defaultState = () => ({
   weekOf: defaultWeekOf(),
   cfg: defaultCfg(),
   calendarSyncedAt: null,
+  cfgCalendar: null,
   filters: { vegOnly: false, quickOnly: false, mealPrep: false, prepSize: 2, lessWaste: true },
   plan: null, // { blocks: [{days, id}], breakfasts: [{id, days}], snacks: [{id, days}] }
   locks: {}, // day -> dinner id kept by "Plan again"
@@ -92,6 +93,9 @@ export function sanitizeState(stored, data) {
     });
   }
   if (typeof stored.calendarSyncedAt === "string") s.calendarSyncedAt = stored.calendarSyncedAt;
+  // The days as the calendars last gave them (to tell calendar changes from changes made by hand).
+  if (obj(stored.cfgCalendar) && typeof stored.cfgCalendar.weekOf === "string" && obj(stored.cfgCalendar.cfg) && DAYS.every((d) => obj(stored.cfgCalendar.cfg[d])))
+    s.cfgCalendar = { weekOf: stored.cfgCalendar.weekOf, cfg: Object.fromEntries(DAYS.map((d) => { const c = stored.cfgCalendar.cfg[d]; return [d, { dinner: int(c.dinner, 0, 8, 0), breakfast: int(c.breakfast, 0, 8, 0), snack: int(c.snack, 0, 8, 0) }]; })) };
   if (obj(stored.pickup) && typeof stored.pickup.date === "string") s.pickup = stored.pickup;
   if (ISO.test(stored.pickupDate || "")) s.pickupDate = stored.pickupDate;
   if (obj(stored.range) && ISO.test(stored.range.from || "") && ISO.test(stored.range.to || "")) s.range = { from: stored.range.from, to: stored.range.to };

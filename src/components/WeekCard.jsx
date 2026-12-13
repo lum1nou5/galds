@@ -29,12 +29,6 @@ function DayRow({ day, c, date, onToggle, onSet }) {
           ))}
         </div>
       </div>
-      {c.note && (
-        <div className="note" style={{ display: "flex", gap: 6, alignItems: "flex-start", padding: "0 14px 10px 74px", marginTop: -4 }}>
-          {c.note.startsWith("✈") && <Icon name="plane" size={13} style={{ marginTop: 2, flexShrink: 0, transform: "rotate(90deg)" }} />}
-          <span>{c.note.replace(/^✈\s*/, "")}</span>
-        </div>
-      )}
       <Collapse open={open}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "10px 18px", padding: "2px 14px 14px 74px" }}>
           {MEALS.map(([meal, label]) => (
@@ -103,7 +97,7 @@ export default function WeekCard({ state, data, update, onPlan, stale, action, s
           <span style={{ flex: 1 }}>
             {state.calendarSyncedAt
               ? `From your calendars · synced ${syncedLabel(state.calendarSyncedAt)}`
-              : canSync ? "Set by hand · tap Sync now to read your calendars" : "Set by hand · add calendar links in Settings to sync any day"}
+              : "Set by hand"}
           </span>
           {canSync && (
             <button className="chip-btn tap hit" disabled={syncing} onClick={sync} style={{ flexShrink: 0 }}>

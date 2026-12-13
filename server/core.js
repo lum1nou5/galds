@@ -1,3 +1,4 @@
+import { DAYS } from "../src/lib/constants.js";
 import { cfgFromCalendars } from "../src/lib/roster.js";
 import { pickupWindow } from "../src/lib/pickup.js";
 import { planWeek, planIsStale } from "../src/lib/planner.js";
@@ -22,20 +23,42 @@ import { startBridge } from "../src/lib/bridge.js";
 // so it is never carried over (freeze it or use it up).
 const PERISHABLE = new Set(["Produce", "Dairy & eggs", "Bakery"]);
 
+const sameMeals = (a = {}, b = {}) => (a.breakfast || 0) === (b.breakfast || 0) && (a.dinner || 0) === (b.dinner || 0) && (a.snack || 0) === (b.snack || 0);
+const fmtMeals = (c = {}) => `B${c.breakfast || 0} D${c.dinner || 0}${c.snack ? ` S${c.snack}` : ""}`;
+
 export function syncCalendar(state, data, { pilot, partner, personal, weekOf, today = todayIso() }) {
   data = applyTweaks(data, state.tweaks);
   const week = weekOf || defaultWeekOf();
   const newWeek = week !== state.weekOf;
-  const cfg = cfgFromCalendars({ weekOf: week, pilot, partner, settings: state.settings });
+  const calCfg = cfgFromCalendars({ weekOf: week, pilot, partner, settings: state.settings });
+  const warnings = rosterMismatches({ pilot, personal, from: addDays(week, -1), to: addDays(week, 6) });
+  // The calendars are read again through the week. Only days whose calendar changed since the last read
+  // are updated, so a day you set by hand stays as you set it.
+  const prev = !newWeek && state.cfgCalendar?.weekOf === week ? state.cfgCalendar.cfg : null;
+  const cfg = prev
+    ? Object.fromEntries(DAYS.map((d) => [d, sameMeals(prev[d], calCfg[d]) ? { ...state.cfg[d], note: calCfg[d].note, ...(calCfg[d].away ? { away: true } : { away: undefined }) } : calCfg[d]]))
+    : calCfg;
+  // An order already on its way isn't re-planned behind your back: the change is shown instead.
+  const sent = !newWeek && state.order?.weekOf === week && !["none", "error"].includes(state.order.status);
+  if (sent) {
+    const changed = DAYS.filter((d) => !sameMeals(state.cfg[d], cfg[d]));
+    const drift = changed.map((d) => `${d} ${fmtMeals(state.cfg[d])} → ${fmtMeals(cfg[d])}`);
+    return {
+      ...state,
+      calendarSyncedAt: new Date().toISOString(),
+      calendarWarnings: [...warnings, ...(drift.length ? [`The calendars changed after the order was sent: ${drift.join(", ")}. Adjust the days by hand if the list should change.`] : [])],
+    };
+  }
   // Moving on to a later week keeps the current one (being cooked) as state.cooking.
   const moved = newWeek ? changeWeek(state, data, week, today) : state;
   const next = {
     ...moved,
     weekOf: week,
     cfg,
+    cfgCalendar: { weekOf: week, cfg: calCfg },
     calendarSyncedAt: new Date().toISOString(),
     pickup: pickupWindow({ date: addDays(week, -1), pilot, personal, settings: state.settings }),
-    calendarWarnings: rosterMismatches({ pilot, personal, from: addDays(week, -1), to: addDays(week, 6) }),
+    calendarWarnings: warnings,
     locks: newWeek ? {} : state.locks,
     pickupDate: newWeek ? null : state.pickupDate,
     range: newWeek ? null : state.range,
@@ -67,6 +90,7 @@ export function approve(state, data) {
     if (hit) throw new Error(`Not sent: "${r.name}" mentions "${hit}". No fish or seafood in this household — swap that meal first.`);
   }
   for (const e of extras) if (seafoodHit(e.n)) throw new Error(`Not sent: "${e.n}" looks like fish or seafood.`);
+  for (const a of state.adds?.[state.weekOf] || []) if (seafoodHit(`${a.n} ${a.p || ""}`)) throw new Error(`Not sent: "${a.n}" looks like fish or seafood.`);
   const rows = shoppingRows({ plan: state.plan, cfg: state.cfg, data, state: base, today });
   if (!toBuy(rows).length) throw new Error("Nothing to buy — everything is ticked as at home");
   const text = buildListText({ plan: state.plan, cfg: state.cfg, rows });

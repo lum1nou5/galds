@@ -115,6 +115,40 @@ test("roster: week of 26 Oct 2026 (Palanga nights, sim, partner night duty)", ()
   });
 });
 
+test("roster: Rome layover week; partner's 08:00–20:00 duty skips dinner, not the next breakfast", () => {
+  const ev = (summary, start, end, location = "") => ({ summary, location, start, end });
+  const pilot = [
+    ev("🕑 CHECKIN", "2026-12-14T11:20:00+02:00", "2026-12-14T12:05:00+02:00", "RIX (09:20-10:05 UTC)"),
+    ev("➡ BT633", "2026-12-14T12:05:00+02:00", "2026-12-14T15:10:00+02:00", "RIX-FCO (10:05-13:10 UTC)"),
+    ev(" CHECKOUT", "2026-12-14T15:10:00+02:00", "2026-12-14T15:30:00+02:00", "FCO (13:10-13:30 UTC)"),
+    ev("🕑 CHECKIN", "2026-12-15T16:00:00+02:00", "2026-12-15T17:10:00+02:00", "FCO (14:00-15:10 UTC)"),
+    ev("✈ BT7701", "2026-12-15T17:10:00+02:00", "2026-12-15T20:15:00+02:00", "FCO-CAI (15:10-18:15 UTC)"),
+    ev("✈ BT7702", "2026-12-15T22:45:00+02:00", "2026-12-16T02:30:00+02:00", "CAI-FCO (20:45-00:30 UTC)"),
+    ev(" CHECKOUT", "2026-12-16T02:30:00+02:00", "2026-12-16T02:50:00+02:00", "FCO (00:30-00:50 UTC)"),
+    ev("🕑 CHECKIN", "2026-12-16T14:30:00+02:00", "2026-12-16T15:15:00+02:00", "FCO (12:30-13:15 UTC)"),
+    ev("➡ BT634", "2026-12-16T15:15:00+02:00", "2026-12-16T18:20:00+02:00", "FCO-RIX (13:15-16:20 UTC)"),
+    ev(" CHECKOUT", "2026-12-16T18:20:00+02:00", "2026-12-16T18:40:00+02:00", "RIX (16:20-16:40 UTC)"),
+  ];
+  const partner = [
+    ev("Dežūra NMC", "2026-12-15T08:00:00+02:00", "2026-12-15T20:00:00+02:00"),
+    ev("Dežūra NMC", "2026-12-20T20:00:00+02:00", "2026-12-21T08:00:00+02:00"),
+  ];
+  const cfg = cfgFromCalendars({ weekOf: "2026-12-14", pilot, partner });
+  const meals = Object.fromEntries(DAYS.map((d) => [d, [cfg[d].breakfast, cfg[d].dinner]]));
+  assert.deepEqual(meals, {
+    Mon: [2, 1], // flies to Rome at noon, night in FCO
+    Tue: [1, 0], // in Rome; partner on a day duty until 20:00
+    Wed: [1, 2], // wakes in Rome (partner home for breakfast), back in Riga 18:40
+    Thu: [2, 2],
+    Fri: [2, 2],
+    Sat: [2, 2],
+    Sun: [2, 1], // partner's night duty from 20:00
+  });
+  assert.match(cfg.Tue.note, /Partner: on duty until 20:00/);
+  assert.match(cfg.Sun.note, /Partner: night duty/);
+  assert.ok(cfg.Mon.away && cfg.Tue.away && !cfg.Wed.away);
+});
+
 test("planner honours locks, never-again and snacks", () => {
   const cfg = cfgFromCalendars({ weekOf: "2026-10-12", pilot: fixture("pilot-oct-2026.json"), partner: fixture("partner-oct-2026.json") });
   const filters = { ...defaultState().filters };
@@ -144,6 +178,27 @@ test("re-syncing the same week keeps the plan unless the days changed", async ()
   assert.deepEqual(syncCalendar(swapped, data, events).plan, swapped.plan);
   const changed = syncCalendar(swapped, data, { ...events, partner: [] }); // partner home for Thursday dinner now
   assert.ok(changed.plan.blocks.some((b) => b.days.includes("Thu")));
+});
+
+test("calendars read again through the week: hand-set days stay, calendar changes come in, a sent order isn't re-planned", async () => {
+  const { syncCalendar } = await import("../server/core.js");
+  const { sanitizeState } = await import("../src/lib/state.js");
+  const events = { pilot: fixture("pilot-oct-2026.json"), partner: fixture("partner-oct-2026.json"), weekOf: "2026-10-26" };
+  const first = syncCalendar(defaultState(), data, events);
+  // Saturday set by hand (guests), then the calendars are read again unchanged: Saturday stays.
+  const byHand = { ...first, cfg: { ...first.cfg, Sat: { ...first.cfg.Sat, dinner: 4 } } };
+  const again = syncCalendar(sanitizeState(JSON.parse(JSON.stringify(byHand)), data), data, events);
+  assert.equal(again.cfg.Sat.dinner, 4);
+  // The partner's Thursday night duty disappears from her calendar: Thursday follows the calendar.
+  const changed = syncCalendar(again, data, { ...events, partner: [] });
+  assert.equal(changed.cfg.Thu.dinner, first.cfg.Thu.dinner + 1);
+  assert.equal(changed.cfg.Sat.dinner, 4);
+  // Once the order is sent, a calendar change only warns.
+  const sent = { ...first, order: { status: "sent", weekOf: "2026-10-26" } };
+  const later = syncCalendar(sent, data, { ...events, partner: [] });
+  assert.deepEqual(later.cfg, first.cfg);
+  assert.equal(later.order.status, "sent");
+  assert.match(later.calendarWarnings.join(" "), /changed after the order was sent: Thu B1 D0 S1 → B1 D1 S1/);
 });
 
 test("cost estimate never counts unknown prices as free and includes the picking fee", async () => {

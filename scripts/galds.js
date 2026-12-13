@@ -69,9 +69,21 @@ try {
     const other = slot === "bridge" ? "main" : st.bridge ? "bridge" : null;
     out({ ...summary(st, slot), approvedAt: s.order.approvedAt, fillingAt: s.order.fillingAt, error: s.order.error, result: s.order.result, ...(other ? { otherOrder: { slot: other, order: slotView(st, other).order.status, pickupDate: pickupDayOf(slotView(st, other)) } } : {}) });
   } else if (cmd === "week") {
-    // Fetch from four days early so a trip or night duty that started before Monday is known.
-    const weekOf = flag("week") || defaultWeekOf();
-    out({ weekOf, pickupDate: addDays(weekOf, -1), fetchFrom: `${addDays(weekOf, -4)}T00:00:00`, fetchTo: `${addDays(weekOf, 7)}T00:00:00` });
+    // Which week to read the calendars for:
+    //   --week <monday>  that week;
+    //   --auto           the week the app is planning (re-read through the week), moving on to the next one
+    //                    once its order is placed in Rimi or the planned week has begun;
+    //   (nothing)        the next week to order (defaultWeekOf).
+    // Fetch from four days early so a trip or night duty that started before Monday is known; with --auto, also
+    // from this week's Monday, so "food from tonight" orders get this week's days too.
+    const st = readState();
+    const today = todayIso();
+    const monday = mondayOf(today);
+    const placed = st.order?.weekOf === st.weekOf && st.order.status === "placed";
+    const auto = args.includes("--auto");
+    const weekOf = flag("week") || (auto && st.weekOf > monday && !placed ? st.weekOf : defaultWeekOf());
+    const from = auto && monday < weekOf ? monday : weekOf;
+    out({ weekOf, pickupDate: addDays(weekOf, -1), fetchFrom: `${addDays(from, -4)}T00:00:00`, fetchTo: `${addDays(weekOf, 7)}T00:00:00` });
   } else if (cmd === "calendar") {
     const s = updateState((st, data) => syncCalendar(st, data, { pilot: readJson(flag("pilot")), partner: readJson(flag("partner")), personal: readJson(flag("personal")), weekOf: flag("week") }));
     out(summary(s));

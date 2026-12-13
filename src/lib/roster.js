@@ -10,12 +10,15 @@ import { addDays, rigaLocal, fmtMinutes, fmtWeekday } from "./week.js";
 //   - Check-in / briefing before the early check-in time (default 07:00 Riga) -> commute snack instead of breakfast.
 //   - Home standby counts as home.
 // Partner: breakfast and dinner at home every day, except
-//   - an overnight duty ("Dežūra") -> no dinner that day and no breakfast the next morning;
+//   - a duty ("Dežūra") by its hours: a day shift (08:00–20:00) -> no dinner; a night or 24 h duty -> no dinner
+//     that day and no breakfast the next morning;
 //   - any other timed event covering the breakfast (06:45–07:30) or dinner (18:30–19:30) window.
 
 const HOME = "RIX";
 const BREAKFAST_WINDOW = [6 * 60 + 45, 7 * 60 + 30];
 const DINNER_WINDOW = [18 * 60 + 30, 19 * 60 + 30];
+// A duty that starts by 21:00 means leaving before dinner (a 20:00 night duty), so duties use a longer window.
+const DUTY_DINNER_WINDOW = [18 * 60 + 30, 21 * 60];
 const toMin = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 // Accepts the Google Calendar connector's response ({ events: [...] }), a bare array,
@@ -143,12 +146,15 @@ export function cfgFromCalendars({ weekOf, pilot = [], partner = [], settings = 
     };
     partnerEvents.forEach((e) => {
       const startDate = rigaLocal(e.start).date;
+      // A duty ("Dežūra") counts by its own hours like anything else: 08:00–20:00 misses dinner only,
+      // 20:00–08:00 (or 24 h) misses dinner and the next breakfast.
       if (/de[žz]ūr|de[žz]ur/i.test(e.summary)) {
-        if (startDate === date) {
+        const overnight = rigaLocal(e.end).date > startDate;
+        if (startDate === date && overlaps(e, DUTY_DINNER_WINDOW, date) && herDinner) {
           herDinner = 0;
-          notes.push("Partner: night duty");
+          notes.push(overnight ? "Partner: night duty" : `Partner: on duty until ${fmtMinutes(rigaLocal(e.end).minutes)}`);
         }
-        if (addDays(startDate, 1) === date) herBreakfast = 0;
+        if (overlaps(e, BREAKFAST_WINDOW, date)) herBreakfast = 0;
         return;
       }
       if (overlaps(e, DINNER_WINDOW, date) && herDinner) {

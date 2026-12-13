@@ -42,6 +42,19 @@ export function saveCalendars(patch = {}) {
   return calendarStatus();
 }
 
+// The events the scheduled calendar task (Google Calendar connector) saved in state/<kind>.json, if under 36 h old.
+const SAVED_MAX_AGE_MS = 36 * 3600e3;
+function savedCalendar(kind) {
+  const file = path.join(STATE_DIR, `${kind}.json`);
+  try {
+    if (Date.now() - fs.statSync(file).mtimeMs > SAVED_MAX_AGE_MS) return null;
+    const json = JSON.parse(fs.readFileSync(file, "utf8"));
+    return Array.isArray(json) ? json : Array.isArray(json?.events) ? json.events : null;
+  } catch {
+    return null;
+  }
+}
+
 // Reads every linked calendar for the days around a week (from four days before, for trips that started earlier).
 // Also keeps a copy in state/<kind>.json, like the Cowork task does.
 export async function fetchWeek(weekOf) {
@@ -52,7 +65,12 @@ export async function fetchWeek(weekOf) {
   const errors = [];
   await Promise.all(
     CAL_KINDS.map(async (k) => {
-      if (!links[k]) return;
+      if (!links[k]) {
+        // No link: use the copy the scheduled calendar task saved, if it's recent.
+        const saved = savedCalendar(k);
+        if (saved) events[k] = saved;
+        return;
+      }
       try {
         events[k] = parseIcs(await fetchIcs(links[k]), { fromMs, toMs });
         fs.writeFileSync(path.join(STATE_DIR, `${k}.json`), JSON.stringify({ events: events[k] }, null, 1));

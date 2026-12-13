@@ -5,12 +5,16 @@ How the pieces fit:
 Orders are prepared **one week ahead**: each Sunday plans the week after next, picked up the following Sunday.
 
 ```
-Sunday 08:00   Cowork task "Galds: plan the week"   (e.g. Sun 25 Oct plans 2–8 Nov)
+Daily 07/12/17/21   Scheduled task "Galds · read the calendars" (galds-calendar-sync)
                reads your airBaltic roster, your partner's and your personal calendar
+               -> node scripts/galds.js week --auto  (the week being planned; moves on to the next one
+                  once its order is placed in Rimi or the week has begun)
                -> node scripts/galds.js calendar ...   (days, people, commute snacks, plan,
                   suggested pickup window for next Sunday: 14:00–18:00, never before 12:00,
                   no suggestion after a Saturday night duty or when you're away)
-               -> notification: "plan ready"
+               days you set by hand stay unless that day's calendar changes; a sent order is
+               never re-planned (the week card warns instead)
+               -> notification only for a newly planned week or a change after sending
 
 You (phone)    any day that week: check the plan, swap/lock meals, tick what you have -> Send to Rimi
 
