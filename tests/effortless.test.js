@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { shoppingRows, buildListText, canonicalName } from "../src/lib/shopping.js";
+import { shoppingRows, buildListText, buildShareText, canonicalName } from "../src/lib/shopping.js";
+import { pickupAdvice } from "../src/lib/pickup.js";
 import { consistencyErrors } from "../src/lib/validate.js";
 import { DAYS } from "../src/lib/constants.js";
 import { defaultState } from "../src/lib/state.js";
@@ -59,6 +60,28 @@ test("a tick stored under the other casing still keeps the row off the list", ()
   assert.equal(row.buy, 0);
   const text = buildListText({ plan, cfg, rows });
   assert.ok(!/parsley/i.test(text));
+});
+
+test("a pickup suggestion that is already over is not shown", () => {
+  const pickup = { date: "2026-12-13", label: "Sun 13 Dec", status: "book", from: "14:00", to: "18:00" };
+  // 23:18 in Riga (UTC+2 in December).
+  const late = new Date("2026-12-13T21:18:00Z");
+  assert.equal(pickupAdvice(pickup, late).advice, "past");
+  // 15:00 in Riga: the window is open, but 14:00 has passed.
+  const mid = new Date("2026-12-13T13:00:00Z");
+  assert.equal(pickupAdvice(pickup, mid).advice, "started");
+  // 10:00 in Riga: 14:00 is still ahead.
+  const morning = new Date("2026-12-13T08:00:00Z");
+  assert.equal(pickupAdvice(pickup, morning).advice, "ok");
+  assert.equal(pickupAdvice({ ...pickup, date: "2026-12-20" }, late).advice, "ok");
+  assert.equal(pickupAdvice({ ...pickup, date: "2026-12-06" }, late).advice, "past");
+  const text = buildShareText({
+    rows: [], weekOf: "2026-12-14", pickup, today: "2026-12-13", now: late,
+  });
+  assert.match(text, /suggested time has passed/);
+  assert.doesNotMatch(text, /14:00/);
+  const future = buildShareText({ rows: [], weekOf: "2026-12-21", pickup: { ...pickup, date: "2026-12-20" }, now: late });
+  assert.match(future, /14:00–18:00/);
 });
 
 test("check-data flags ingredient names that differ only by case", () => {

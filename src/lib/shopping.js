@@ -1,5 +1,6 @@
 import { CAT_ORDER, DAYS, fmtQty, ingKey } from "./constants.js";
 import { addDays } from "./week.js";
+import { pickupAdvice } from "./pickup.js";
 import { fridgeStock, carryStock } from "./fridge.js";
 import { extraApplies } from "./diet.js";
 
@@ -303,7 +304,7 @@ export const sortDays = (days) => [...days].sort((a, b) => DAYS.indexOf(a) - DAY
 
 // A plain-text shopping brief to hand to another shopping assistant (Share button in the Rimi list).
 // Separate from rimi-list.txt, whose format must not change.
-export function buildShareText({ rows, weekOf, pickup, pickupDate = null, range = null, today = null }) {
+export function buildShareText({ rows, weekOf, pickup, pickupDate = null, range = null, today = null, now = null }) {
   const buy = groupRows(toBuy(rows));
   const fmtDate = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
   const what = range ? `for ${fmtDate(range.from)} – ${fmtDate(range.to)}` : `week of ${fmtDate(weekOf)}`;
@@ -311,8 +312,13 @@ export function buildShareText({ rows, weekOf, pickup, pickupDate = null, range 
   // Only the pickup worked out for this order (the Sunday before its week, or its own pickup day).
   const day = pickupDate || addDays(weekOf, -1);
   if (pickup?.status === "book" && pickup.date === day) {
-    const urgent = today && day === today ? " — TODAY, so please fill the cart right away and pick the earliest slot that fits" : "";
-    lines.push(`Preferred pickup: ${fmtDate(pickup.date)}, ${pickup.from}–${pickup.to}, never before 12:00${urgent}.`);
+    const advice = now ? pickupAdvice(pickup, now) : { ...pickup, advice: "ok" };
+    if (advice.advice === "past" || advice.advice === "started") {
+      lines.push(`Preferred pickup: ${fmtDate(pickup.date)} — the suggested time has passed, so pick the earliest slot that still fits.`);
+    } else {
+      const urgent = today && day === today ? " — TODAY, so please fill the cart right away and pick the earliest slot that fits" : "";
+      lines.push(`Preferred pickup: ${fmtDate(pickup.date)}, ${pickup.from}–${pickup.to}, never before 12:00${urgent}.`);
+    }
   }
   lines.push(
     "",

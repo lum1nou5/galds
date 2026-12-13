@@ -1,5 +1,5 @@
 import { normalizeEvents } from "./roster.js";
-import { addDays, rigaLocal, fmtMinutes, fmtDay } from "./week.js";
+import { addDays, rigaLocal, fmtMinutes, fmtDay, todayIso } from "./week.js";
 
 // Chooses the suggested Rimi Drive pickup window for a Sunday from the pilot's own calendars
 // (airBaltic roster + personal calendar).
@@ -68,4 +68,19 @@ export function pickupWindow({ date, pilot = [], personal = [], settings = {} })
     to: fmtMinutes(to),
     busy: busy.filter((b) => overlaps(b, [earliest, to])).map(([a, b]) => `${fmtMinutes(a)}–${fmtMinutes(b)}`),
   };
+}
+
+// What to say about a stored suggestion. A time that is already over is never offered.
+// advice: "ok" (show from–to), "started" (the window is open but `from` has passed), "past" (don't name a time).
+export function pickupAdvice(pickup, now = new Date()) {
+  if (!pickup || pickup.status !== "book" || !pickup.date || !pickup.from) return pickup ? { ...pickup, advice: "ok" } : pickup;
+  const today = todayIso(now);
+  if (pickup.date > today) return { ...pickup, advice: "ok" };
+  if (pickup.date < today) return { ...pickup, advice: "past" };
+  const nowMin = rigaLocal(now).minutes;
+  const from = toMin(pickup.from);
+  const end = toMin(pickup.to || pickup.from);
+  if (nowMin >= end) return { ...pickup, advice: "past" };
+  if (nowMin > from) return { ...pickup, advice: "started" };
+  return { ...pickup, advice: "ok" };
 }

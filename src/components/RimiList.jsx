@@ -6,6 +6,7 @@ import { typicalSpend } from "../lib/receipts.js";
 import { Icon, money, downloadText, copyText, useFlash } from "../ui.jsx";
 import { CAT_EMOJI, emojiFor } from "../lib/emoji.js";
 import { addDays, fmtDay, fmtWeekday, todayIso } from "../lib/week.js";
+import { pickupAdvice } from "../lib/pickup.js";
 
 const when = (iso) =>
   new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Riga" }).format(new Date(iso));
@@ -59,7 +60,12 @@ function pickupText(pickup, weekOf, booked, pickupDate) {
   const date = pickupDate || addDays(weekOf, -1);
   if (booked?.weekOf === weekOf) return `Pickup booked · ${slotLabel(booked)}`;
   if (!pickup || pickup.date !== date) return `Pickup ${dayWord(date)} ${fmtDay(date)}`;
-  if (pickup.status === "book") return `Pickup ${pickup.label} · suggested from ${pickup.from}, you book it when you pay`;
+  if (pickup.status === "book") {
+    const advice = pickupAdvice(pickup);
+    if (advice.advice === "past") return `Pickup ${dayWord(date)} · suggested time has passed`;
+    if (advice.advice === "started") return `Pickup ${dayWord(date)} · book the earliest slot that still fits`;
+    return `Pickup ${pickup.label} · suggested from ${pickup.from}, you book it when you pay`;
+  }
   return `Pickup ${pickup.label} · no suggestion (${pickup.reason})`;
 }
 
@@ -243,7 +249,7 @@ export default function RimiList({ slot = "main", state, rows, data, update, act
   const [shared, flashShared] = useFlash();
   // Share sheet (e.g. to your Grok app); falls back to copying where sharing isn't available.
   const shareList = async () => {
-    const text = buildShareText({ rows, weekOf: state.weekOf, pickup: state.pickup, pickupDate: state.pickupDate, range: state.range, today: todayIso() });
+    const text = buildShareText({ rows, weekOf: state.weekOf, pickup: state.pickup, pickupDate: state.pickupDate, range: state.range, today: todayIso(), now: new Date() });
     if (navigator.share) {
       try {
         await navigator.share({ title: "Rimi shopping list", text });
