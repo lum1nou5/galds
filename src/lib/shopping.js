@@ -160,6 +160,18 @@ export function shoppingRows({ plan, cfg, data, state, today }) {
 
 export const toBuy = (rows) => rows.filter((r) => !r.staple && !r.have && r.buy > 0);
 
+// Rows worth a glance: no price yet, a leftover only partly covers them, or the same name in two units.
+export function listExceptions(rows, { limit = 5 } = {}) {
+  const buy = toBuy(rows);
+  const counts = {};
+  buy.forEach((r) => {
+    const k = r.n.toLowerCase();
+    counts[k] = (counts[k] || 0) + 1;
+  });
+  const flagged = buy.filter((r) => typeof r.product?.price !== "number" || r.fridgeQty > 0 || counts[r.n.toLowerCase()] > 1);
+  return { rows: flagged.slice(0, limit), more: Math.max(0, flagged.length - limit) };
+}
+
 export function groupRows(rows) {
   const grouped = {};
   rows.forEach((r) => (grouped[r.c] = grouped[r.c] || []).push(r));

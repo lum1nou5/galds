@@ -8,6 +8,8 @@ import { Icon } from "../ui.jsx";
 export default function UsualBuys({ state, rows, data, update }) {
   const [all, setAll] = useState(false);
   const [hiding, setHiding] = useState(false);
+  const [hint, setHint] = useState(() => { try { return !localStorage.getItem("galds-usual-hint"); } catch { return false; } });
+  const dismissHint = () => { setHint(false); try { localStorage.setItem("galds-usual-hint", "1"); } catch { /* private mode */ } };
   const usual = state.purchases?.usual || [];
   const hidden = new Set(state.settings.usualHidden || []);
   const adds = state.adds?.[state.weekOf] || [];
@@ -30,9 +32,10 @@ export default function UsualBuys({ state, rows, data, update }) {
     })
     .filter((x) => !x.onList);
   if (!items.length) return null;
-  const shown = all ? items : items.slice(0, 8);
+  const shown = all ? items : items.slice(0, 6);
 
   const toggle = ({ u, amount, added }) => {
+    dismissHint();
     if (hiding) return update((s) => ({ ...s, settings: { ...s.settings, usualHidden: [...(s.settings.usualHidden || []), u.key] } }));
     update((s) => {
       const list = s.adds?.[s.weekOf] || [];
@@ -47,9 +50,10 @@ export default function UsualBuys({ state, rows, data, update }) {
         <span className="label">Usual buys</span>
         <button className="text-btn tap" onClick={() => setHiding(!hiding)}>{hiding ? "Done" : "Hide some"}</button>
       </div>
-      <p className="note" style={{ margin: "0 6px 8px" }}>
-        {hiding ? "Tap one to stop suggesting it." : `From your last ${usual[0]?.of || ""} Rimi orders, not on this week's list. Tap to add for this week.`}
-      </p>
+      {hint && !hiding && (
+        <p className="note" style={{ margin: "0 6px 8px" }}>From recent Rimi orders. Tap to add for this week.</p>
+      )}
+      {hiding && <p className="note" style={{ margin: "0 6px 8px" }}>Tap one to stop suggesting it.</p>}
       <div className="usual-chips">
         {shown.map((x) => (
           <button key={x.u.key} className="pill sm tap hit usual-chip" data-on={x.added && !hiding} aria-pressed={x.added} onClick={() => toggle(x)}>
@@ -58,8 +62,8 @@ export default function UsualBuys({ state, rows, data, update }) {
             <span className="usual-meta tnum">{x.added ? `${fmtQty(x.amount.q)} ${x.amount.u}` : `${x.u.times}/${x.u.of}`}</span>
           </button>
         ))}
-        {items.length > 8 && (
-          <button className="text-btn tap" onClick={() => setAll(!all)}>{all ? "Fewer" : `${items.length - 8} more`}</button>
+        {items.length > 6 && (
+          <button className="text-btn tap" onClick={() => setAll(!all)}>{all ? "Fewer" : `${items.length - 6} more`}</button>
         )}
       </div>
     </section>

@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { shoppingRows, buildListText, buildShareText, canonicalName } from "../src/lib/shopping.js";
+import { shoppingRows, buildListText, buildShareText, canonicalName, listExceptions } from "../src/lib/shopping.js";
 import { pickupAdvice } from "../src/lib/pickup.js";
+import { homeMode, screenMode } from "../src/lib/home.js";
 import { consistencyErrors } from "../src/lib/validate.js";
 import { DAYS } from "../src/lib/constants.js";
 import { defaultState } from "../src/lib/state.js";
@@ -82,6 +83,29 @@ test("a pickup suggestion that is already over is not shown", () => {
   assert.doesNotMatch(text, /14:00/);
   const future = buildShareText({ rows: [], weekOf: "2026-12-21", pickup: { ...pickup, date: "2026-12-20" }, now: late });
   assert.match(future, /14:00–18:00/);
+});
+
+test("home mode follows the order and whether today is in that week", () => {
+  const week = { weekOf: "2026-12-14", order: { status: "none", weekOf: "2026-12-14" } };
+  assert.equal(homeMode(week, "2026-12-13"), "planning");
+  assert.equal(homeMode({ ...week, order: { status: "sent", weekOf: "2026-12-14" } }, "2026-12-13"), "sent");
+  assert.equal(homeMode({ ...week, order: { status: "placed", weekOf: "2026-12-14" } }, "2026-12-16"), "cooking");
+  assert.equal(homeMode({ ...week, order: { status: "error", weekOf: "2026-12-14" } }, "2026-12-13"), "planning");
+  assert.equal(homeMode({ ...week, bridge: { id: "b" } }, "2026-12-13"), "bridge");
+  assert.equal(screenMode({ ...week, bridge: { id: "b" }, order: { status: "sent", weekOf: "2026-12-14" } }, "2026-12-13", "next"), "sent");
+  assert.equal(screenMode(week, "2026-12-16", "this"), "cooking");
+});
+
+test("list exceptions are the unpriced rows, partial leftovers and two-unit names", () => {
+  const rows = [
+    { n: "Apple", u: "pcs", buy: 1, have: false, staple: false, product: { price: 1 } },
+    { n: "Fresh parsley", u: "bunch", buy: 1, have: false, staple: false, product: { price: 1 }, fridgeQty: 0 },
+    { n: "Fresh parsley", u: "stalks", buy: 1, have: false, staple: false, product: { price: 1 } },
+    { n: "Mystery", u: "pcs", buy: 1, have: false, staple: false, product: {} },
+    { n: "Lime", u: "pcs", buy: 1, have: false, staple: false, product: { price: 1 }, fridgeQty: 1 },
+  ];
+  const { rows: flagged } = listExceptions(rows);
+  assert.deepEqual(flagged.map((r) => `${r.n} ${r.u}`), ["Fresh parsley bunch", "Fresh parsley stalks", "Mystery pcs", "Lime pcs"]);
 });
 
 test("check-data flags ingredient names that differ only by case", () => {

@@ -1,0 +1,21 @@
+import { dayOf } from "./cooking.js";
+
+// What the home screen should lead with. A sent order for a week you're already in is cooking;
+// a sent order for a week that hasn't started is the pickup; otherwise you're still planning.
+const SENT = new Set(["approved", "filling", "filled", "sent", "manual", "placed"]);
+
+export const orderIsSent = (order, weekOf) => !!(order && order.weekOf === weekOf && SENT.has(order.status));
+
+export function homeMode(state, today) {
+  if (state?.bridge) return "bridge";
+  if (!orderIsSent(state?.order, state?.weekOf)) return "planning";
+  if (dayOf(state.weekOf, today)) return "cooking";
+  return "sent";
+}
+
+// Tabs override the week being looked at. "this" is the week being cooked; "bridge" is food from tonight.
+export function screenMode(state, today, tab) {
+  if (tab === "bridge") return "bridge";
+  if (tab === "this") return "cooking";
+  return homeMode({ ...state, bridge: null }, today);
+}

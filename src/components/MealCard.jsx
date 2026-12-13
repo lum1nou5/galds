@@ -207,18 +207,34 @@ export default function MealCard({ group, entry, recipe: r, base, tweaks, cfg, p
         </button>
 
         {!readOnly && <div style={{ display: "flex", gap: 8, padding: "0 18px 16px" }}>
-          {dinner && (
-            <button className="chip-btn tap hit" data-on={locked} aria-pressed={locked} onClick={onLock} title="Keep this meal when planning again">
-              <Icon name={locked ? "lock" : "unlock"} size={15} /> {locked ? "Locked" : "Lock"}
-            </button>
-          )}
           <button className="chip-btn tap hit" onClick={onSwap}>
             <Icon name="swap" size={15} /> Swap
           </button>
+          <button className="chip-btn tap hit" aria-expanded={open} aria-label="Meal options" onClick={() => setOpen(!open)} style={{ marginLeft: "auto" }}>···</button>
         </div>}
 
         <Collapse open={open}>
           <div style={{ borderTop: "0.5px solid var(--rule)", padding: "16px 18px 18px" }}>
+            {!readOnly && (
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
+                {dinner && (
+                  <button className="chip-btn tap hit" data-on={locked} aria-pressed={locked} onClick={onLock} title="Keep this meal when planning again">
+                    <Icon name={locked ? "lock" : "unlock"} size={15} /> {locked ? "Locked" : "Lock"}
+                  </button>
+                )}
+                <button className="chip-btn tap hit" data-on={rating === "love"} aria-pressed={rating === "love"} onClick={() => onRate(rating === "love" ? null : "love")}>
+                  <Icon name="heart" size={15} fill={rating === "love" ? "currentColor" : "none"} /> Loved it
+                </button>
+                <button className="chip-btn tap hit" onClick={() => onRate("never")} title="Never suggest this again (undo in Settings)">Never again</button>
+              </div>
+            )}
+            {readOnly && (
+              <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+                <button className="chip-btn tap hit" data-on={rating === "love"} aria-pressed={rating === "love"} onClick={() => onRate(rating === "love" ? null : "love")}>
+                  <Icon name="heart" size={15} fill={rating === "love" ? "currentColor" : "none"} /> Loved it
+                </button>
+              </div>
+            )}
             <div className="label" style={{ marginBottom: 8 }}>Ingredients · {n} portions</div>
             <div className="rows" style={{ marginBottom: 18 }}>
               {(base || r).ingredients.map((orig, idx) => {
@@ -268,10 +284,6 @@ export default function MealCard({ group, entry, recipe: r, base, tweaks, cfg, p
               ))}
             </ol>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 18 }}>
-              <button className="chip-btn tap hit" data-on={rating === "love"} aria-pressed={rating === "love"} onClick={() => onRate(rating === "love" ? null : "love")}>
-                <Icon name="heart" size={15} fill={rating === "love" ? "currentColor" : "none"} /> Loved it
-              </button>
-              {!readOnly && <button className="chip-btn tap hit" onClick={() => onRate("never")} title="Never suggest this again (undo in Settings)">Never again</button>}
               <button
                 className="chip-btn tap hit"
                 style={{ marginLeft: "auto", color: saved ? "var(--green)" : undefined }}

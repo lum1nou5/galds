@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { CAT_ORDER, fmtQty } from "../lib/constants.js";
-import { groupRows, costSummary, buildListText, buildShareText, toBuy } from "../lib/shopping.js";
+import { groupRows, costSummary, buildListText, buildShareText, toBuy, listExceptions } from "../lib/shopping.js";
 import UsualBuys from "./UsualBuys.jsx";
 import { typicalSpend } from "../lib/receipts.js";
-import { Icon, money, downloadText, copyText, useFlash } from "../ui.jsx";
+import { Collapse, Icon, money, downloadText, copyText, useFlash } from "../ui.jsx";
 import { CAT_EMOJI, emojiFor } from "../lib/emoji.js";
 import { addDays, fmtDay, fmtWeekday, todayIso } from "../lib/week.js";
 import { pickupAdvice } from "../lib/pickup.js";
@@ -277,6 +277,9 @@ export default function RimiList({ slot = "main", state, rows, data, update, act
   const f = useFillOptions(server, settings.assistant?.via);
   const send = () => o.run("/api/approve", { slot, via: f.via });
   const [booking, setBooking] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+  const [costOpen, setCostOpen] = useState(false);
+  const [openKey, setOpenKey] = useState(null);
   const { booked } = state;
   const bookedHere = booked?.weekOf === state.weekOf;
   // Last week's booked pickup is still ahead (e.g. Sunday morning, after the next week was planned).
@@ -299,10 +302,68 @@ export default function RimiList({ slot = "main", state, rows, data, update, act
     const io = new IntersectionObserver(([e]) => setPanelVisible(e.isIntersecting), { threshold: 0.3 });
     io.observe(panelRef.current);
     return () => io.disconnect();
-  }, []);
+  }, [o.current]);
 
   const toggleHave = (r) => update((s) => ({ ...s, have: { ...s.have, [r.key]: !r.have } }));
   const barState = o.current && !o.changed && o.order.status !== "error" ? o.order.status : null;
+  const ordered = o.current;
+  const exceptions = listExceptions(rows);
+  const showUsual = !["filling", "placed"].includes(ordered ? o.order.status : "") && (!ordered || o.changed || listOpen);
+
+  const renderRow = (r) => {
+    const hint = rowHint(r);
+    const open = openKey === r.key;
+    return (
+      <div key={r.key}>
+        <div className="list-row" data-done={r.have}>
+          <button className="check tap hit" data-on={r.have} aria-pressed={r.have} aria-label={`${r.have ? "Buy" : "Already have"} ${r.n}`} onClick={() => toggleHave(r)}>
+            <Icon name="check" size={14} stroke={2.6} />
+          </button>
+          <button className="tap-soft" aria-expanded={open} onClick={() => setOpenKey(open ? null : r.key)} style={{ display: "flex", alignItems: "center", gap: 12, flex: 1, minWidth: 0, minHeight: 44, textAlign: "left" }}>
+            <span className="emoji item-emoji" aria-hidden="true">{emojiFor(r, products)}</span>
+            <span className="name" style={{ flex: 1, minWidth: 0 }}>{r.n}</span>
+            <span className="qty">{fmtQty(r.have ? r.need : r.buy)} {r.u}</span>
+          </button>
+        </div>
+        {open && hint && <div className="note" style={{ padding: "0 16px 12px 52px" }}>{hint}</div>}
+      </div>
+    );
+  };
+
+  const orderPanel = (
+    <section ref={panelRef} className="card card-pad" style={{ marginTop: ordered ? 0 : 18, display: "grid", gap: 12 }}>
+      {booking ? (
+        <BookForm initial={bookInitial} busy={o.busy} onSave={saveBooking} onCancel={() => setBooking(false)} />
+      ) : (
+        <OrderStatus o={o} booked={booked} onBook={() => setBooking(true)} />
+      )}
+      {!booking && o.current && o.order.status === "manual" && (
+        <ManualList order={o.order} busy={o.busy} onBook={() => setBooking(true)} onTick={(name, on) => o.run("/api/order/tick", { slot, name, on })} />
+      )}
+      {o.showSend && server === "online" && <FillChooser f={f} />}
+      {o.changed && <div className="notice wait">The list changed since it was sent. Send again to update it.</div>}
+      {o.showSend && (
+        <button className="btn tap" disabled={!o.canSend} onClick={send}>{f.via === "hand" && !o.busy ? "Shop it myself" : o.sendLabel}</button>
+      )}
+      {o.current && ["approved", "filling", "error", "sent", "manual"].includes(o.order.status) && !o.changed && (
+        <button className="text-btn tap" disabled={o.busy} onClick={() => o.run("/api/order/cancel", { slot })} style={{ justifySelf: "start" }}>Cancel order</button>
+      )}
+      {o.error && <div className="note" style={{ color: "var(--danger)", whiteSpace: "pre-line" }}>{o.error}</div>}
+      {o.showSend && (
+        <p className="note" style={{ margin: 0 }}>
+          {server === "online"
+            ? f.via === "email"
+              ? "Emails your shopping assistant. The address is in Settings."
+              : f.via === "hand"
+                ? "You shop it yourself from a checklist."
+                : "Fills the Rimi cart. It never books a slot or pays."
+            : server === "offline"
+              ? "Offline — sending is off. Export still works."
+              : "Connecting…"}
+        </p>
+      )}
+    </section>
+  );
 
   return (
     <>
@@ -321,79 +382,52 @@ export default function RimiList({ slot = "main", state, rows, data, update, act
         </div>
       </div>
 
+      {ordered && orderPanel}
+
       <div style={{ margin: "0 6px 12px" }}>
-        <div className="h-sub tnum">{buyCount} to buy{buyCount > 0 && <span style={{ color: "var(--ink-2)", fontWeight: 500 }}> · ≈ {money(est.total)}</span>}</div>
-        <div className="note" style={overBudget ? { color: "var(--danger)" } : undefined}>
-          {buyCount > 0
-            ? `Incl. ${money(est.fee)} picking fee · ${est.priced} of ${est.items} from Rimi prices${est.guessed ? `, ${est.guessed} estimated` : ""}`
-            : "Tick what you already have"}
-          {overBudget ? ` · over your ${money(settings.budget)} budget` : ""}
-          {spend && buyCount > 0 ? ` · your orders are usually ≈ ${money(spend.median)}` : ""}
-        </div>
-        <div className="note" style={{ marginTop: 2 }}>🚗 {pickupText(state.pickup, state.weekOf, booked, state.pickupDate)}</div>
+        <button className="tap" aria-expanded={costOpen} onClick={() => setCostOpen(!costOpen)} style={{ textAlign: "left" }}>
+          <div className="h-sub tnum">{buyCount} to buy{buyCount > 0 && <span style={{ color: "var(--ink-2)", fontWeight: 500 }}> · ≈ {money(est.total)}</span>}</div>
+        </button>
+        <Collapse open={costOpen}>
+          <div className="note" style={overBudget ? { color: "var(--danger)" } : undefined}>
+            {buyCount > 0
+              ? `Incl. ${money(est.fee)} picking fee · ${est.priced} of ${est.items} priced${est.guessed ? ` · ${est.guessed} estimated` : ""}`
+              : "Tick what you already have"}
+            {spend && buyCount > 0 ? ` · usually ≈ ${money(spend.median)}` : ""}
+          </div>
+        </Collapse>
+        {overBudget && <div className="note" style={{ color: "var(--danger)" }}>Over your {money(settings.budget)} budget</div>}
+        <div className="note" style={{ marginTop: 2 }}>{pickupText(state.pickup, state.weekOf, booked, state.pickupDate)}</div>
       </div>
 
       {bookedEarlier && <div style={{ marginBottom: 14 }}><BookedCard booked={bookedEarlier} /></div>}
 
-      {!["filling", "placed"].includes(o.current ? o.order.status : "") && <UsualBuys state={state} rows={rows} data={data} update={update} />}
+      {showUsual && <UsualBuys state={state} rows={rows} data={data} update={update} />}
 
-      {CAT_ORDER.filter((c) => visible[c]).map((cat) => (
-        <div key={cat} style={{ marginBottom: 14 }}>
-          <div className="label cat-head" style={{ margin: "0 6px 6px" }}><span className="emoji" aria-hidden="true">{CAT_EMOJI[cat]}</span>{cat}</div>
-          <div className="card rows">
-            {visible[cat].map((r) => {
-              const hint = rowHint(r);
-              return (
-                <button key={r.key} className="list-row tap-soft" data-done={r.have} aria-pressed={r.have} onClick={() => toggleHave(r)}>
-                  <span className="check" data-on={r.have}><Icon name="check" size={14} stroke={2.6} /></span>
-                  <span className="emoji item-emoji" aria-hidden="true">{emojiFor(r, products)}</span>
-                  <span style={{ minWidth: 0 }}>
-                    <span className="name">{r.n}</span>
-                    {hint && <span className="note" style={{ display: "block", marginTop: 2 }}>{hint}</span>}
-                  </span>
-                  <span className="qty">{fmtQty(r.have ? r.need : r.buy)} {r.u}</span>
-                </button>
-              );
-            })}
-          </div>
+      {!listOpen && exceptions.rows.length > 0 && (
+        <div style={{ marginBottom: 10 }}>
+          <div className="label" style={{ margin: "0 6px 6px" }}>Worth a look</div>
+          <div className="card rows">{exceptions.rows.map(renderRow)}</div>
+          {exceptions.more > 0 && <div className="note" style={{ margin: "6px 6px 0" }}>{exceptions.more} more in the list</div>}
         </div>
-      ))}
+      )}
 
-      <p className="note" style={{ margin: "4px 6px 0" }}>
-        {staples.length ? `Always at home, not listed: ${staples.join(", ")}. ` : ""}
-        Ticked items stay off the order. Spices, oils and grains bought recently are ticked for you.
-      </p>
+      <button className="text-btn tap" aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)} style={{ margin: "0 6px 12px" }}>
+        {listOpen ? "Hide list" : "Full list"}
+      </button>
+      <Collapse open={listOpen}>
+        <div>
+          {CAT_ORDER.filter((c) => visible[c]).map((cat) => (
+            <div key={cat} style={{ marginBottom: 14 }}>
+              <div className="label cat-head" style={{ margin: "0 6px 6px" }}><span className="emoji" aria-hidden="true">{CAT_EMOJI[cat]}</span>{cat}</div>
+              <div className="card rows">{visible[cat].map(renderRow)}</div>
+            </div>
+          ))}
+          {staples.length > 0 && <p className="note" style={{ margin: "4px 6px 0" }}>Always at home: {staples.join(", ")}.</p>}
+        </div>
+      </Collapse>
 
-      <section ref={panelRef} className="card card-pad" style={{ marginTop: 18, display: "grid", gap: 12 }}>
-        {booking ? (
-          <BookForm initial={bookInitial} busy={o.busy} onSave={saveBooking} onCancel={() => setBooking(false)} />
-        ) : (
-          <OrderStatus o={o} booked={booked} onBook={() => setBooking(true)} />
-        )}
-        {!booking && o.current && o.order.status === "manual" && (
-          <ManualList order={o.order} busy={o.busy} onBook={() => setBooking(true)} onTick={(name, on) => o.run("/api/order/tick", { slot, name, on })} />
-        )}
-        {o.showSend && server === "online" && <FillChooser f={f} />}
-        {o.changed && <div className="notice wait">The list changed after you sent it. Send it again to update the order.</div>}
-        {o.showSend && (
-          <button className="btn tap" disabled={!o.canSend} onClick={send}>{f.via === "hand" && !o.busy ? "Shop it myself" : o.sendLabel}</button>
-        )}
-        {o.current && ["approved", "filling", "error", "sent", "manual"].includes(o.order.status) && !o.changed && (
-          <button className="text-btn tap" disabled={o.busy} onClick={() => o.run("/api/order/cancel", { slot })} style={{ justifySelf: "start" }}>Cancel order</button>
-        )}
-        {o.error && <div className="note" style={{ color: "var(--danger)", whiteSpace: "pre-line" }}>{o.error}</div>}
-        <p className="note" style={{ margin: 0 }}>
-          {server === "online"
-            ? f.via === "email"
-              ? "Send to Rimi emails this list to your shopping assistant. The address is in Settings."
-              : f.via === "hand"
-                ? "You fill the Rimi cart yourself from a checklist with the Latvian search terms."
-                : "Claude on your Mac fills the Rimi cart from this list (or Cowork's next run). It never books a slot, checks out or pays."
-            : server === "offline"
-              ? "Not connected to the Galds server on your Mac, so sending is off. Export .txt still works."
-              : "Connecting…"}
-        </p>
-      </section>
+      {!ordered && orderPanel}
 
       <div className="glass-bar" data-hidden={panelVisible} aria-hidden={panelVisible} data-state={o.current && !o.changed ? o.order.status : "none"}>
         <div className="info">
@@ -415,6 +449,8 @@ export default function RimiList({ slot = "main", state, rows, data, update, act
         </div>
         {o.showSend ? (
           <button className="btn tap" disabled={!o.canSend} onClick={send}>{f.via === "hand" && !o.busy ? "Shop it myself" : o.sendLabel}</button>
+        ) : barState === "filled" ? (
+          <button className="btn tap" onClick={() => { setBooking(true); panelRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>I booked it</button>
         ) : (
           <button className="btn tap" onClick={() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>Details</button>
         )}

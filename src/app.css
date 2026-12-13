@@ -120,7 +120,18 @@ input, select, textarea { font-size: 16px; } /* 16px stops iOS zooming into fiel
   font-family: var(--mono); font-size: 11.5px; font-weight: 500; letter-spacing: 0.08em;
   text-transform: uppercase; color: var(--ink-2);
 }
-.section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 26px 6px 10px; }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 22px 6px 10px; }
+
+.week-strip { display: grid; grid-template-columns: 16px repeat(7, 1fr); gap: 2px; padding: 12px 8px 14px; }
+.week-legend, .week-col { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 44px; }
+.week-legend { color: var(--ink-3); font-family: var(--mono); font-size: 9px; letter-spacing: 0.06em; justify-content: flex-end; padding-bottom: 2px; }
+.week-col { border-radius: 12px; padding: 4px 0; color: var(--ink); }
+.week-col[data-on="true"] { background: var(--fill); }
+.week-col[data-hand="true"] .week-day { text-decoration: underline; text-underline-offset: 3px; }
+.week-day { font-weight: 700; font-size: 13px; }
+.week-n { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-2); line-height: 1; }
+.week-n[data-zero="true"] { color: var(--ink-3); }
+.week-dinner { font-weight: 700; color: var(--ink); }
 
 /* ---------- cards & grouped rows ---------- */
 .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
