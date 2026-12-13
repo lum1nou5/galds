@@ -10,9 +10,10 @@ const MEALS = [["breakfast", "Breakfast"], ["snack", "Snack"], ["dinner", "Dinne
 const syncedLabel = (iso) =>
   new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Riga" }).format(new Date(iso));
 
-function DayRow({ day, c, date, onToggle, onSet }) {
+function DayRow({ day, c, date, onToggle, onSet, showSnack }) {
   const [open, setOpen] = useState(false);
   const active = c.dinner || c.breakfast || c.snack;
+  const pills = MEALS.filter(([meal]) => meal !== "snack" || showSnack);
   return (
     <div>
       <div className="row" style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px" }}>
@@ -21,7 +22,7 @@ function DayRow({ day, c, date, onToggle, onSet }) {
           <div className="label" style={{ fontSize: 10.5, letterSpacing: "0.04em", color: "var(--ink-3)" }}>{date}</div>
         </button>
         <div className="pill-row" style={{ flex: 1, gap: 5 }}>
-          {MEALS.map(([meal, label]) => (
+          {pills.map(([meal, label]) => (
             <button key={meal} className="pill sm tap hit" data-on={c[meal] > 0} onClick={() => onToggle(meal)} aria-pressed={c[meal] > 0}>
               {label}
               {c[meal] > 0 && <span className="count">{c[meal]}</span>}
@@ -62,6 +63,7 @@ export default function WeekCard({ state, data, update, onPlan, stale, action, s
   };
   const warnings = [...(state.calendarErrors || []), ...(state.calendarWarnings || [])];
   const anySelected = DAYS.some((d) => cfg[d].dinner || cfg[d].breakfast || cfg[d].snack);
+  const showSnack = DAYS.some((d) => cfg[d].snack > 0);
 
   const setDay = (d, patch) => update((s) => ({ ...s, cfg: { ...s.cfg, [d]: { ...s.cfg[d], ...patch } } }));
   const toggle = (d, meal) => setDay(d, { [meal]: cfg[d][meal] ? 0 : meal === "snack" ? 1 : settings.household });
@@ -115,7 +117,7 @@ export default function WeekCard({ state, data, update, onPlan, stale, action, s
         )}
         <div className="rows">
           {DAYS.map((d) => (
-            <DayRow key={`${weekOf}-${d}`} day={d} c={cfg[d]} date={fmtDay(dayDate(weekOf, d))} onToggle={(meal) => toggle(d, meal)} onSet={(patch) => setDay(d, patch)} />
+            <DayRow key={`${weekOf}-${d}`} day={d} c={cfg[d]} date={fmtDay(dayDate(weekOf, d))} showSnack={showSnack} onToggle={(meal) => toggle(d, meal)} onSet={(patch) => setDay(d, patch)} />
           ))}
         </div>
       </section>
