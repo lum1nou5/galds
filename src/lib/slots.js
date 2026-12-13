@@ -43,7 +43,7 @@ export function focusSlot(state) {
   const m = state.order?.status;
   if (["approved", "filling"].includes(b)) return "bridge";
   if (["approved", "filling"].includes(m)) return "main";
-  if (["filled", "sent", "manual", "error"].includes(b)) return "bridge";
+  if (["filled", "sending", "sent", "manual", "error"].includes(b)) return "bridge";
   return "main";
 }
 

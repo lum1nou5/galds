@@ -311,6 +311,62 @@ export function pantryAfterOrder({ rows, pantry, products, today }) {
   return next;
 }
 
+// A list rewrite that only changes letter case (fresh parsley → Fresh parsley) is the same list.
+export const listsMatch = (a, b) => typeof a === "string" && typeof b === "string" && a.toLowerCase() === b.toLowerCase();
+
+// What the shopping assistant's email contains. The JSON is the list to follow; the lines above it
+// are the same facts, one item per line, so a bot doesn't have to recover pack counts from prose.
+// The share brief stays separate (buildShareText). This never books a slot or pays.
+export function buildAssistantMail({ json, now = new Date() }) {
+  const pickup = json?.pickup;
+  const fmtDate = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  let pickupLine = "Do not suggest a pickup slot.";
+  let mailed = json;
+  if (pickup?.status === "book") {
+    const advice = now ? pickupAdvice(pickup, now) : { advice: "ok" };
+    const when = fmtDate(pickup.date);
+    if (advice.advice === "past" || advice.advice === "started") {
+      pickupLine = `The suggested pickup window on ${when} has already passed. Do not book a slot. Tell the household to pick the earliest one that still fits when they pay.`;
+      mailed = { ...json, pickup: { date: pickup.date, status: "manual", reason: "the suggested window has passed; the household picks a slot when they pay" } };
+    } else {
+      pickupLine = `A pickup on ${when}, ${pickup.from}–${pickup.to}, would suit (never before 12:00). Do not reserve it. Mention one free slot in that window when you reply.`;
+    }
+  } else if (pickup?.reason) {
+    pickupLine = `Do not suggest a pickup slot (${pickup.reason}).`;
+  }
+  const line = (it) => {
+    const bits = [];
+    if (it.search) bits.push(`search "${it.search}"`);
+    if (it.product) bits.push(`usually "${it.product}"`);
+    if (it.packs && it.packLabel) bits.push(`buy ${it.packs} × ${it.packLabel}`);
+    if (it.need) bits.push(`need ${fmtQty(it.need.qty)} ${it.need.unit}`);
+    if (it.targetKg) bits.push(`loose, about ${it.targetKg} kg`);
+    else if (it.loose && it.minKg) bits.push(`loose, min ${it.minKg} kg`);
+    if (it.preferred?.length) bits.push(`one of: ${it.preferred.map((p) => p.name).join(" / ")}`);
+    if (it.favourites?.length) bits.push(`favourites: ${it.favourites.map((f) => (f.qty > 1 ? `${f.name} ×${f.qty}` : f.name)).join(" / ")}`);
+    if (it.variety) bits.push(`${it.variety} different flavours, not plain`);
+    if (it.note) bits.push(it.note);
+    return `• ${it.name}${bits.length ? ` — ${bits.join("; ")}` : ""}`;
+  };
+  return [
+    "Fill the Rimi e-veikals cart for Rimi Drive from the list below. The account is already on the right store.",
+    "Do not pay. Do not reserve a pickup slot. Do not place the order. Stop when the cart is full, and reply with what you added, what you substituted, and what you could not find.",
+    "No fish or seafood of any kind, including anchovies and fish sauce.",
+    "Apples: Royal Gala only. Eggs: free-range only (brīvās turēšanas), never cage or barn.",
+    "Buy the usual product when it is in stock. Otherwise use the search term. Buy the pack count given, or enough to cover the need, rounded up. For loose produce, buy the weight given.",
+    "If a line says one of, buy one of those and nothing else. If it lists favourites, buy each of them. If it asks for different flavours, buy that many different ones.",
+    "Do not add anything listed under skipped.",
+    pickupLine,
+    "",
+    "Items:",
+    ...(json?.items || []).map(line),
+    "",
+    "JSON (follow this if a line and the JSON disagree):",
+    JSON.stringify(mailed),
+    "",
+  ].join("\n");
+}
+
 export const planDaysLabel = (days) => (days.length > 1 ? `${days[0]} – ${days[days.length - 1]}` : days[0]);
 export const sortDays = (days) => [...days].sort((a, b) => DAYS.indexOf(a) - DAYS.indexOf(b));
 

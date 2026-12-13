@@ -2,7 +2,7 @@ import { dayOf } from "./cooking.js";
 
 // What the home screen should lead with. A sent order for a week you're already in is cooking;
 // a sent order for a week that hasn't started is the pickup; otherwise you're still planning.
-const SENT = new Set(["approved", "filling", "filled", "sent", "manual", "placed"]);
+const SENT = new Set(["approved", "sending", "filling", "filled", "sent", "manual", "placed"]);
 
 export const orderIsSent = (order, weekOf) => !!(order && order.weekOf === weekOf && SENT.has(order.status));
 

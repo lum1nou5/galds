@@ -38,7 +38,8 @@ Galds: fill the Rimi cart if an order is waiting, and put the booked pickup in G
 1. In /Users/banknote/Galds run: node scripts/galds.js status
    - If "order" is "filling" and "fillingAt" is more than 90 minutes ago, run: node scripts/galds.js fail "The previous fill run stopped before finishing"
      then send a push notification "Galds: the Rimi cart fill stopped halfway — tap Send again to retry" and stop.
-   - If "order" is "filled" (cart ready, waiting for the user to pay) or "sent" (the list was emailed to the user's own shopping assistant, which fills the cart — never fill a "sent" order here): do step A, then step B if A recorded a booking, then stop.
+   - If "order" is "sending" (the list is still being emailed to the shopping assistant): stop and reply "Nothing to fill." Never fill a "sending" order.
+   - If "order" is "filled" (cart ready, waiting for the user to pay) or "sent" (the list was emailed to the user's shopping assistant, which fills the cart — never fill a "sent" order here): do step A, then step B if A recorded a booking, then stop.
    - Otherwise, if "calendarTodo" is "create" or "update", do step B first and then carry on below.
    - If "order" is not "approved", stop here and reply "Nothing to fill." Do nothing else.
 2. Run: node scripts/galds.js filling

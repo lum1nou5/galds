@@ -168,10 +168,24 @@ export function tickItem(state, name, on = true) {
   return { ...state, order: { ...state.order, got } };
 }
 
+// The email is on its way. The phone can leave; the cart task must not fill this order.
+export function markSending(state) {
+  if (state.order.status !== "approved") throw new Error(`Order is "${state.order.status}", not "approved"`);
+  return { ...state, order: { ...state.order, status: "sending" } };
+}
+
 // The list went to the shopping assistant by email: nothing on the Mac fills this cart.
 export function markEmailed(state, to) {
-  if (state.order.status !== "approved") throw new Error(`Order is "${state.order.status}", not "approved"`);
+  if (!["approved", "sending"].includes(state.order.status)) throw new Error(`Order is "${state.order.status}", not waiting to send`);
   return { ...state, order: { ...state.order, status: "sent", sentTo: to, sentAt: new Date().toISOString() } };
+}
+
+// The background email finished. A cancel or a newer send in the meantime wins.
+export function finishEmail(state, slot, { approvedAt, to, error }) {
+  return withSlot(state, slot, (v) => {
+    if (v.order?.status !== "sending" || v.order.approvedAt !== approvedAt) return v;
+    return error ? failOrder(v, error) : markEmailed(v, to);
+  });
 }
 
 export function startFilling(state) {

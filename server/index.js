@@ -3,11 +3,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { ROOT, loadData, saveLibrary, KIND_FILE } from "./data.js";
 import { readState, writeState, updateState } from "./store.js";
-import { approveSlot, cancelSlot, syncCalendar, markBooked, markEmailed, markManual, failOrder, tickItem, startBridgeIn, clearBridge } from "./core.js";
+import { approveSlot, cancelSlot, syncCalendar, markBooked, markSending, markManual, failOrder, finishEmail, tickItem, startBridgeIn, clearBridge } from "./core.js";
 import { withSlot, slotView, slotOf } from "../src/lib/slots.js";
 import { calendarStatus, saveCalendars, syncFromLinks, thisWeekCfg } from "./calendars.js";
 import { startNudges } from "./nudge.js";
 import { mondayOf, todayIso, fmtWeekday } from "../src/lib/week.js";
+import { buildAssistantMail } from "../src/lib/shopping.js";
 import { sendAssistantEmail, mailReady } from "./mail.js";
 import { sanitizeState } from "../src/lib/state.js";
 import { recipeErrors } from "../src/lib/validate.js";
@@ -151,16 +152,28 @@ async function api(req, res, url) {
         // You shop it yourself from the checklist in the app.
         updateState((st) => withSlot(st, slot, markManual));
       } else if (via === "email") {
-        // Your shopping assistant fills the cart: email it the list; nothing on the Mac fills this order.
+        // Tofu fills the cart from this email. The phone is not held for Gmail: the order
+        // is "sending" immediately, and flips to "sent" or "error" when the message lands.
         const fmt = (iso) => fmtWeekday(iso);
         const what = v.range ? `${fmt(v.range.from)} – ${fmt(v.range.to)}${v.pickupDate === todayIso() ? ", pickup TODAY" : v.pickupDate ? `, pickup ${fmt(v.pickupDate)}` : ""}` : `the week of ${new Date(`${v.weekOf}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}`;
-        try {
-          if (!assistant.email) throw new Error("no assistant email in Settings");
-          await sendAssistantEmail({ to: assistant.email, subject: `Galds: Rimi shopping list for ${what}`, text: v.order.brief });
-          updateState((st) => withSlot(st, slot, (x) => markEmailed(x, assistant.email)));
-          sendPush({ body: `Shopping list for ${what} emailed to your assistant.` });
-        } catch (e) {
-          updateState((st) => withSlot(st, slot, (x) => failOrder(x, `Couldn't email your shopping assistant: ${e.message}`)));
+        const ready = mailReady();
+        const problem = !assistant.email ? "no assistant email in Settings" : !ready.ok ? ready.reason : null;
+        if (problem) {
+          updateState((st) => withSlot(st, slot, (x) => failOrder(x, `Couldn't email your shopping assistant: ${problem}`)));
+        } else {
+          const approvedAt = v.order.approvedAt;
+          const to = assistant.email;
+          updateState((st) => withSlot(st, slot, markSending));
+          const text = buildAssistantMail({ json: v.order.json, now: new Date() });
+          sendAssistantEmail({ to, subject: `Galds: Rimi shopping list for ${what}`, text })
+            .then(() => {
+              updateState((st) => finishEmail(st, slot, { approvedAt, to }));
+              sendPush({ body: `Shopping list for ${what} is with tofu.` });
+            })
+            .catch((e) => {
+              updateState((st) => finishEmail(st, slot, { approvedAt, error: `Couldn't email your shopping assistant: ${e.message}` }));
+              sendPush({ body: "The shopping list didn't reach tofu. Open Galds and tap Send again." });
+            });
         }
       } else {
         // Start filling the Rimi cart right away (falls back to the scheduled task if Claude Code isn't set up).

@@ -28,7 +28,7 @@ const toMin = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
 const TRAVEL_MIN = 30; // pickup to kitchen
 const QUICK_MIN = 30; // tonight's dinner is one of the "Under 30 min" ones
 const LAST_SLOT = 21 * 60; // later slot starts aren't worth planning around
-export const ACTIVE_STATUSES = ["approved", "filling", "filled", "sent", "manual", "placed"];
+export const ACTIVE_STATUSES = ["approved", "sending", "filling", "filled", "sent", "manual", "placed"];
 const isActive = (order) => !!order && ACTIVE_STATUSES.includes(order.status);
 
 // Earliest realistic Rimi Drive pickup: now + the time a cart fill takes, on the half hour, never before

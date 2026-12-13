@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { shoppingRows, buildListText, buildShareText, canonicalName, listExceptions } from "../src/lib/shopping.js";
+import { shoppingRows, buildListText, buildShareText, buildAssistantMail, canonicalName, listExceptions, listsMatch } from "../src/lib/shopping.js";
 import { pickupAdvice } from "../src/lib/pickup.js";
 import { homeMode, screenMode } from "../src/lib/home.js";
 import { consistencyErrors } from "../src/lib/validate.js";
@@ -89,6 +89,7 @@ test("home mode follows the order and whether today is in that week", () => {
   const week = { weekOf: "2026-12-14", order: { status: "none", weekOf: "2026-12-14" } };
   assert.equal(homeMode(week, "2026-12-13"), "planning");
   assert.equal(homeMode({ ...week, order: { status: "sent", weekOf: "2026-12-14" } }, "2026-12-13"), "sent");
+  assert.equal(homeMode({ ...week, order: { status: "sending", weekOf: "2026-12-14" } }, "2026-12-13"), "sent");
   assert.equal(homeMode({ ...week, order: { status: "placed", weekOf: "2026-12-14" } }, "2026-12-16"), "cooking");
   assert.equal(homeMode({ ...week, order: { status: "error", weekOf: "2026-12-14" } }, "2026-12-13"), "planning");
   assert.equal(homeMode({ ...week, bridge: { id: "b" } }, "2026-12-13"), "bridge");
@@ -114,4 +115,47 @@ test("check-data flags ingredient names that differ only by case", () => {
   const units = [[{ id: "soup", ingredients: [parsley("Fresh parsley", "bunch", 1)] }, { id: "stew", ingredients: [parsley("Fresh parsley", "stalks", 1)] }]];
   assert.match(consistencyErrors(units).join("\n"), /bunch/);
   assert.equal(consistencyErrors([[{ id: "soup", ingredients: [parsley("Fresh parsley", "stalks", 1)] }]]).length, 0);
+});
+
+test("a list that only changed case is the same list", () => {
+  assert.equal(listsMatch("• fresh parsley — 1 bunch\n", "• Fresh parsley — 1 bunch\n"), true);
+  assert.equal(listsMatch("• Fresh parsley — 1 bunch\n", "• Fresh parsley — 2 bunch\n"), false);
+});
+
+test("the assistant email names packs and forbids paying, and drops a past clock time", () => {
+  const json = {
+    pickup: { date: "2026-12-13", status: "book", from: "14:00", to: "18:00" },
+    items: [{ name: "Chicken breast", search: "vistas fileja", product: "Rimi mini fillets 400g", packs: 1, packLabel: "400 g", need: { qty: 200, unit: "g" } }],
+    skipped: { staples: ["Salt"], haveAtHome: [] },
+  };
+  const late = new Date("2026-12-13T21:18:00Z");
+  const text = buildAssistantMail({ json, now: late });
+  assert.match(text, /Do not pay/);
+  assert.match(text, /Do not reserve a pickup slot/);
+  assert.match(text, /search "vistas fileja"/);
+  assert.match(text, /buy 1 × 400 g/);
+  assert.match(text, /already passed/);
+  assert.doesNotMatch(text, /14:00/);
+  assert.match(text, /"name":"Chicken breast"/);
+  const future = buildAssistantMail({ json: { ...json, pickup: { ...json.pickup, date: "2026-12-20" } }, now: late });
+  assert.match(future, /14:00–18:00/);
+  assert.match(future, /Do not reserve it/);
+});
+
+test("a finished email doesn't overwrite a cancel or a newer send", async () => {
+  const { markSending, finishEmail } = await import("../server/core.js");
+  const order = { status: "approved", weekOf: "2026-12-14", approvedAt: "2026-12-13T12:00:00.000Z" };
+  const state = { ...defaultState(), weekOf: "2026-12-14", order };
+  const sending = markSending(state);
+  assert.equal(sending.order.status, "sending");
+  const sent = finishEmail(sending, "main", { approvedAt: order.approvedAt, to: "bot@example.com" });
+  assert.equal(sent.order.status, "sent");
+  const cancelled = { ...sending, order: { status: "none", weekOf: "2026-12-14" } };
+  assert.equal(finishEmail(cancelled, "main", { approvedAt: order.approvedAt, to: "bot@example.com" }).order.status, "none");
+  const failed = finishEmail(sending, "main", { approvedAt: order.approvedAt, error: "Couldn't email your shopping assistant: down" });
+  assert.equal(failed.order.status, "error");
+  const newer = markSending({ ...state, order: { ...order, approvedAt: "2099-01-01T00:00:00.000Z" } });
+  const left = finishEmail(newer, "main", { approvedAt: order.approvedAt, to: "bot@example.com" });
+  assert.equal(left.order.status, "sending");
+  assert.equal(left.order.approvedAt, newer.order.approvedAt);
 });
