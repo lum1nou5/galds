@@ -61,12 +61,36 @@ function withExtras(items, settings, cfg) {
   return out;
 }
 
+// One-off additions to this week's order (usual buys from the receipts, state.adds), merged like the extras.
+// Something no recipe knows keeps the receipt's product name and last price (`p`, `price`).
+function withAdds(items, adds) {
+  const out = items;
+  (adds || []).forEach((a) => {
+    const key = ingKey(a);
+    const row = out.find((i) => i.key === key);
+    if (row) {
+      row.q += a.q;
+      row.addedQ = (row.addedQ || 0) + a.q;
+    } else out.push({ n: a.n, q: a.q, u: a.u, c: a.c, key, added: true, ...(a.p ? { p: a.p, price: a.price } : {}) });
+  });
+  return out;
+}
+
+const addedProduct = (ing) =>
+  ing.p ? { product: ing.p, lv: ing.n, ...(typeof ing.price === "number" ? { price: ing.price } : {}), ...(ing.u === "pcs" ? { packQty: 1 } : { loose: true }) } : null;
+
+// Product for a name typed differently (a recipe edit's "fresh parsley" is still "Fresh parsley").
+const productByName = (products, n) => {
+  const k = Object.keys(products).find((x) => x.toLowerCase() === String(n).trim().toLowerCase());
+  return k ? products[k] : null;
+};
+
 export function shoppingRows({ plan, cfg, data, state, today }) {
   const { settings, have = {}, pantry = {} } = state;
   const products = data.products || {};
-  return withExtras(aggregate(plan, cfg, data), settings, cfg).map((ing) => {
+  return withAdds(withExtras(aggregate(plan, cfg, data), settings, cfg), state.adds?.[state.weekOf]).map((ing) => {
     const need = roundNeed(ing.q, ing.u);
-    const product = products[ing.n] || null;
+    const product = products[ing.n] || productByName(products, ing.n) || addedProduct(ing);
     const row = { ...ing, need, buy: need, product, staple: false, have: false, haveReason: null, pantryQty: undefined, fridgeQty: undefined };
     if (isStaple(ing.n, settings.staples)) return { ...row, staple: true, buy: 0 };
     if (have[ing.key] === true) return { ...row, have: true, haveReason: "ticked", buy: 0 };
@@ -206,6 +230,7 @@ export function buildListJson({ plan, cfg, rows, data, weekOf, today, pickup = n
         favourites: r.product?.favourites || null,
         variety: r.product?.variety ? Math.ceil(r.buy) : null,
         extra: !!r.extra,
+        added: !!(r.added || r.addedQ),
         inFridge: r.fridgeQty ?? null,
       }))
     ),
@@ -275,7 +300,7 @@ export function buildShareText({ rows, weekOf, pickup, pickupDate = null, range 
       else if (p.preferred?.length) bits.push(`one of: ${p.preferred.map((x) => x.name).join(" / ")}`);
       else if (p.product) bits.push(`usually "${p.product}"`);
       if (p.variety && !p.favourites?.length) bits.push(`${fmtQty(r.buy)} different flavours, not plain`);
-      if (p.note && (p.favourites?.length || (!p.preferred?.length && !p.variety))) bits.push(p.note);
+      if (p.note && (p.favourites?.length || !p.variety)) bits.push(p.note);
       const qty = r.u === "g" || r.u === "ml" ? Math.ceil(r.buy) : fmtQty(r.buy);
       lines.push(`• ${r.n} — ${qty} ${r.u}${bits.length ? ` (${bits.join("; ")})` : ""}`);
     });

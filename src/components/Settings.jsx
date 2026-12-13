@@ -5,6 +5,81 @@ import { Accordion, Stepper } from "../ui.jsx";
 import { dietAllows } from "../lib/diet.js";
 import PushToggle from "./PushToggle.jsx";
 import { DEFAULT_EMERGENCY } from "../lib/bridge.js";
+import { typicalSpend, shortName } from "../lib/receipts.js";
+import { money } from "../ui.jsx";
+
+const readBase64 = (file) =>
+  new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",")[1] || "");
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
+
+// Rimi receipts: the invoice PDFs from Mans Rimi → prices paid, typical spend and the usual buys on the list.
+function Receipts({ state, update, action, server }) {
+  const [info, setInfo] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const p = state.purchases;
+  useEffect(() => {
+    if (server !== "online") return;
+    fetch("/api/receipts").then((r) => r.json()).then(setInfo).catch(() => {});
+  }, [server, p?.updatedAt, p?.orders?.length]);
+  const spend = typicalSpend(p?.orders);
+  const hidden = state.settings.usualHidden || [];
+  const nameOf = (key) => {
+    const u = (p?.usual || []).find((x) => x.key === key);
+    return u ? u.n || shortName(u.name) : key.replace(/^(ing|name):/, "");
+  };
+  const upload = async (e) => {
+    const files = [...(e.target.files || [])].filter((f) => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
+    e.target.value = "";
+    if (!files.length) return setMsg("Choose the invoice PDFs from Mans Rimi → Pirkumu vēsture.");
+    setBusy(true);
+    setMsg(null);
+    try {
+      const payload = await Promise.all(files.map(async (f) => ({ name: f.name, data: await readBase64(f) })));
+      const res = await action("/api/receipts", { files: payload });
+      if (!res.ok) return setMsg(res.error);
+      const r = res.result;
+      const bits = [r.added ? `${r.added} new receipt${r.added > 1 ? "s" : ""}` : "No new receipts (already imported)"];
+      if (r.prices.length) bits.push(`prices updated: ${r.prices.map((x) => `${x.n} ${x.from != null ? `${money(x.from)} → ` : ""}${money(x.to)}`).join(", ")}`);
+      if (r.skipped.length) bits.push(`not a Rimi receipt: ${r.skipped.join(", ")}`);
+      setMsg(bits.join(" · "));
+    } catch {
+      setMsg("Couldn't read those files.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (server !== "online") return <div className="note">Needs the Galds server on your Mac.</div>;
+  return (
+    <div style={{ display: "grid", gap: 10 }}>
+      <div className="note" style={{ color: "var(--ink)" }}>
+        {info?.count ? `${info.count} receipts · ${fmtDay(info.first)} – ${fmtDay(info.last)}` : "No receipts yet."}
+        {spend ? <><br />Typical order {money(spend.median)} (last {spend.n}: {money(spend.min)}–{money(spend.max)})</> : null}
+      </div>
+      <label className="chip-btn tap" style={{ minHeight: 44, justifySelf: "start", padding: "0 16px", display: "inline-flex", alignItems: "center", cursor: busy ? "default" : "pointer" }}>
+        {busy ? "Reading…" : "Add receipt PDFs"}
+        <input type="file" accept="application/pdf,.pdf" multiple disabled={busy} onChange={upload} style={{ display: "none" }} />
+      </label>
+      {msg && <div className="note" style={{ color: "var(--ink)" }}>{msg}</div>}
+      {hidden.length > 0 && (
+        <div>
+          <div className="note" style={{ marginBottom: 6 }}>Not suggested as usual buys (tap to bring back)</div>
+          <div className="pill-row">
+            {hidden.map((k) => (
+              <button key={k} className="pill sm tap hit" onClick={() => update((s) => ({ ...s, settings: { ...s.settings, usualHidden: (s.settings.usualHidden || []).filter((x) => x !== k) } }))}>
+                {nameOf(k)} <span className="count">×</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const CAL = [["pilot", "Pilot roster (airBaltic)"], ["partner", "Partner's calendar"], ["personal", "Personal calendar (pickup slot only)"]];
 
@@ -212,6 +287,10 @@ export default function Settings({ state, data, update, action, server }) {
           <input className="input" value={staple} onChange={(e) => setStaple(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addStaple()} placeholder="e.g. Olive oil" />
           <button className="chip-btn tap" onClick={addStaple} style={{ minHeight: 44, padding: "0 16px" }}>Add</button>
         </div>
+      </Group>
+
+      <Group title="Rimi receipts" hint="Add the invoice PDFs from Mans Rimi (Pirkumu vēsture). Galds keeps the prices you paid, your typical spend and the things you buy again and again (Usual buys on the list). Only the products, prices and totals are kept.">
+        <Receipts state={state} update={update} action={action} server={server} />
       </Group>
 
       <Group title="Weekly budget" hint="Optional. The list warns when the estimate goes over.">

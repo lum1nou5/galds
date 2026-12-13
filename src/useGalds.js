@@ -175,7 +175,7 @@ export function useGalds() {
           setData(json.data);
         }
         if (status === 409) return { ok: false, error: "Updated on another device — check and try again." };
-        return ok ? { ok: true } : { ok: false, error: json.error || (json.errors || []).join("\n") };
+        return ok ? { ok: true, result: json } : { ok: false, error: json.error || (json.errors || []).join("\n") };
       } catch {
         setServer("offline");
         return { ok: false, error: "Can't reach the Galds server on your Mac." };

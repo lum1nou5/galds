@@ -12,6 +12,7 @@
 //   node scripts/galds.js in-calendar <eventId>   the booked pickup is in Google Calendar
 //   node scripts/galds.js sync [--week 2026-12-07]   read the calendar links (Settings) and plan the week
 //   node scripts/galds.js bridge [--tonight yes|no] [--no-basics]   "food from tonight": an order for the rest of this week
+//   node scripts/galds.js receipts <invoice.pdf>…   import Rimi receipts: prices paid, spend and the usual buys
 //
 // Two orders can be open: the regular week and a "food from tonight" bridge (src/lib/slots.js). Order commands
 // work on the one that needs attention first (status shows it as "slot"); pass --slot main|bridge to choose.
@@ -136,6 +137,12 @@ try {
     const t = flag("tonight");
     const s = updateState((st, data) => startBridgeIn(st, data, { includeTonight: t === undefined ? undefined : t === "yes", emergency: !args.includes("--no-basics"), calendarCfg }));
     out(summary(s, "bridge"));
+  } else if (cmd === "receipts") {
+    const files = args.filter((a) => !a.startsWith("--"));
+    if (!files.length) throw new Error("Usage: galds receipts <invoice.pdf>…");
+    const { importReceiptFiles } = await import("../server/receipts.js");
+    const { state, ...r } = await importReceiptFiles(files.map((f) => path.resolve(f)));
+    out({ ...r, usual: (state?.purchases?.usual || []).map((u) => `${u.times}/${u.of} ${u.n || u.name}`) });
   } else if (cmd === "in-calendar") {
     out({ booked: updateState((s) => markInCalendar(s, args[0])).booked });
   } else {

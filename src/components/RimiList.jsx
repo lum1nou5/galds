@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { CAT_ORDER, fmtQty } from "../lib/constants.js";
 import { groupRows, costSummary, buildListText, buildShareText, toBuy } from "../lib/shopping.js";
+import UsualBuys from "./UsualBuys.jsx";
+import { typicalSpend } from "../lib/receipts.js";
 import { Icon, money, downloadText, copyText, useFlash } from "../ui.jsx";
 import { CAT_EMOJI, emojiFor } from "../lib/emoji.js";
 import { addDays, fmtDay, fmtWeekday, todayIso } from "../lib/week.js";
@@ -14,9 +16,11 @@ function rowHint(r) {
   if (r.have) return r.extra ? "Every week" : "";
   const bits = r.extra ? ["Every week"] : [];
   if (r.extraQ) bits.push(`incl. ${fmtQty(r.extraQ)} ${r.u} weekly extra`);
+  if (r.added) bits.push("Added this week");
+  else if (r.addedQ) bits.push(`incl. ${fmtQty(r.addedQ)} ${r.u} added this week`);
   if (r.product?.favourites?.length) bits.push(`Favourites: ${r.product.favourites.map((f) => `${f.name.replace(/\s\d+\s?g$/, "")}${f.qty > 1 ? ` ×${f.qty}` : ""}`).join(" / ")}`);
   else if (r.product?.variety) bits.push(`${fmtQty(r.buy)} different flavours`);
-  if (r.product?.preferred?.length) bits.push(`Your breads: ${r.product.preferred.map((p) => p.name.split(" ").slice(0, 2).join(" ")).join(", ")}`);
+  if (r.product?.preferred?.length) bits.push(`Any of: ${r.product.preferred.map((p) => p.name.split(" ").slice(0, 3).join(" ").replace(/,$/, "")).join(" / ")}`);
   if (r.pantryQty > 0) bits.push(`${fmtQty(r.pantryQty)} ${r.u} in pantry`);
   if (r.fridgeQty > 0) bits.push(`${fmtQty(r.fridgeQty)} ${r.u} in the fridge`);
   if (r.packs && r.product?.packLabel) bits.push(`${r.packs} × ${r.product.packLabel}${r.leftover > 0 ? ` · ${fmtQty(r.leftover)} ${r.u} spare` : ""}`);
@@ -233,7 +237,7 @@ function FillChooser({ f }) {
   );
 }
 
-export default function RimiList({ slot = "main", state, rows, update, action, server }) {
+export default function RimiList({ slot = "main", state, rows, data, update, action, server }) {
   const [copied, flashCopied] = useFlash();
   const [exported, flashExported] = useFlash();
   const [shared, flashShared] = useFlash();
@@ -262,6 +266,7 @@ export default function RimiList({ slot = "main", state, rows, update, action, s
   const est = costSummary(rows);
   const buyCount = toBuy(rows).length;
   const overBudget = settings.budget && est.total > settings.budget;
+  const spend = slot === "main" ? typicalSpend(state.purchases?.orders) : null;
   const o = useOrder({ state, listText, server, action, nothingToBuy: buyCount === 0 });
   const f = useFillOptions(server, settings.assistant?.via);
   const send = () => o.run("/api/approve", { slot, via: f.via });
@@ -317,11 +322,14 @@ export default function RimiList({ slot = "main", state, rows, update, action, s
             ? `Incl. ${money(est.fee)} picking fee · ${est.priced} of ${est.items} from Rimi prices${est.guessed ? `, ${est.guessed} estimated` : ""}`
             : "Tick what you already have"}
           {overBudget ? ` · over your ${money(settings.budget)} budget` : ""}
+          {spend && buyCount > 0 ? ` · your orders are usually ≈ ${money(spend.median)}` : ""}
         </div>
         <div className="note" style={{ marginTop: 2 }}>🚗 {pickupText(state.pickup, state.weekOf, booked, state.pickupDate)}</div>
       </div>
 
       {bookedEarlier && <div style={{ marginBottom: 14 }}><BookedCard booked={bookedEarlier} /></div>}
+
+      {!["filling", "placed"].includes(o.current ? o.order.status : "") && <UsualBuys state={state} rows={rows} data={data} update={update} />}
 
       {CAT_ORDER.filter((c) => visible[c]).map((cat) => (
         <div key={cat} style={{ marginBottom: 14 }}>

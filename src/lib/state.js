@@ -31,7 +31,7 @@ export const defaultState = () => ({
   plan: null, // { blocks: [{days, id}], breakfasts: [{id, days}], snacks: [{id, days}] }
   locks: {}, // day -> dinner id kept by "Plan again"
   have: {}, // ingredient key -> true (have it, skip) / false (buy even if the pantry says we have it)
-  settings: { household: 2, staples: DEFAULT_STAPLES, budget: null, dinnerCutoff: "20:00", earlyCheckin: "07:00", pickupEarliest: "12:00", pickupFrom: "14:00", pickupTo: "18:00", diet: DEFAULT_DIET, assistant: { via: "claude", email: "" }, emergency: DEFAULT_EMERGENCY, latestDinner: "20:30", fillLeadMin: 120 },
+  settings: { household: 2, staples: DEFAULT_STAPLES, budget: null, dinnerCutoff: "20:00", earlyCheckin: "07:00", pickupEarliest: "12:00", pickupFrom: "14:00", pickupTo: "18:00", diet: DEFAULT_DIET, assistant: { via: "claude", email: "" }, emergency: DEFAULT_EMERGENCY, latestDinner: "20:30", fillLeadMin: 120, usualHidden: [] },
   pickupDate: null, // own pickup day (a "food from tonight" order); null = the Sunday before weekOf
   range: null, // { from, to } dates the order feeds when it isn't the whole Mon–Sun week
   pickup: null, // { date, label, status: "book" | "manual", from, to, busy, reason } for the order's Rimi Drive pickup
@@ -51,6 +51,9 @@ export const defaultState = () => ({
   nudged: {}, // reminders already pushed: key -> ISO time (server/nudge.js)
   calendarWarnings: [], // roster vs personal calendar disagreements from the last sync
   calendarErrors: [], // calendar links that failed on the last sync
+  // From imported Rimi receipts (server/receipts.js): spend per order and the things bought again and again.
+  purchases: null, // { updatedAt, orders: [{ date, total, items }], usual: [{ key, n, name, times, of, per, unit, price, date }] }
+  adds: {}, // one-off additions to a week's list ("usual buys"): weekOf -> [{ n, q, u, c }]
 });
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -72,6 +75,8 @@ export function sanitizeState(stored, data) {
     if (/^\d\d:\d\d$/.test(st.earlyCheckin || "")) s.settings.earlyCheckin = st.earlyCheckin;
     for (const k of ["pickupEarliest", "pickupFrom", "pickupTo"]) if (/^\d\d:\d\d$/.test(st[k] || "")) s.settings[k] = st[k];
     s.settings.diet = sanitizeDiet(st.diet);
+    // Usual buys you don't want suggested (keys from src/lib/receipts.js usualBuys).
+    if (Array.isArray(st.usualHidden)) s.settings.usualHidden = st.usualHidden.filter((x) => typeof x === "string").slice(0, 60);
     // Who fills the Rimi cart on Send: Claude on the Mac, or an email to your shopping assistant.
     if (st.assistant && typeof st.assistant === "object") {
       const email = typeof st.assistant.email === "string" ? st.assistant.email.trim().slice(0, 120) : "";
@@ -118,7 +123,38 @@ export function sanitizeState(stored, data) {
   s.carry = sanitizeCarry(stored.carry);
   if (obj(stored.nudged)) s.nudged = Object.fromEntries(Object.entries(stored.nudged).filter(([, v]) => typeof v === "string").slice(-30));
   for (const k of ["calendarWarnings", "calendarErrors"]) if (Array.isArray(stored[k])) s[k] = stored[k].filter((x) => typeof x === "string").slice(0, 10);
+  s.purchases = sanitizePurchases(stored.purchases);
+  s.adds = sanitizeAdds(stored.adds);
   return s;
+}
+
+const CATEGORIES = ["Produce", "Meat & poultry", "Dairy & eggs", "Bakery", "Frozen", "Pantry"];
+export const validAdd = (a) => obj(a) && typeof a.n === "string" && a.n.trim() && typeof a.q === "number" && a.q > 0 && typeof a.u === "string" && CATEGORIES.includes(a.c);
+
+// One-off additions, kept for the weeks still open (the last three).
+export function sanitizeAdds(adds, today = todayIso()) {
+  if (!obj(adds)) return {};
+  const cutoff = new Date(Date.parse(`${today}T12:00:00Z`) - 21 * 864e5).toISOString().slice(0, 10);
+  const out = {};
+  for (const [week, list] of Object.entries(adds)) {
+    if (!ISO.test(week) || week < cutoff || !Array.isArray(list)) continue;
+    const items = list.filter(validAdd).map((a) => ({
+      n: a.n.trim().slice(0, 80), q: a.q, u: a.u, c: a.c,
+      ...(typeof a.p === "string" ? { p: a.p.slice(0, 120) } : {}),
+      ...(typeof a.price === "number" ? { price: a.price } : {}),
+    }));
+    if (items.length) out[week] = items.slice(0, 30);
+  }
+  return out;
+}
+
+export function sanitizePurchases(p) {
+  if (!obj(p) || !Array.isArray(p.orders) || !Array.isArray(p.usual)) return null;
+  return {
+    updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : null,
+    orders: p.orders.filter((o) => obj(o) && ISO.test(o.date || "")).slice(-26),
+    usual: p.usual.filter((u) => obj(u) && typeof u.name === "string" && typeof u.key === "string").slice(0, 40),
+  };
 }
 
 // A bridging order (src/lib/bridge.js); dropped once the days it feeds are over.

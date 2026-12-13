@@ -1,0 +1,11 @@
+// osascript -l JavaScript server/pdftext.jxa <file.pdf>… → JSON array with each PDF's text (null if it can't be read).
+// Uses macOS PDFKit, so no PDF library is needed on the Mac.
+ObjC.import("PDFKit");
+function run(argv) {
+  return JSON.stringify(
+    argv.map((p) => {
+      const doc = $.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(p));
+      return doc.isNil() ? null : ObjC.unwrap(doc.string);
+    })
+  );
+}

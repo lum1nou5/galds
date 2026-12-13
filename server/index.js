@@ -14,6 +14,7 @@ import { recipeErrors } from "../src/lib/validate.js";
 import { scanRecipe, ScanError } from "./scan.js";
 import { scanFridge } from "./fridge.js";
 import { startFillNow, fillNowReady, checkFillNow } from "./fill.js";
+import { importReceiptUploads, readReceipts, refreshPurchases } from "./receipts.js";
 import { pushKeys, addSubscription, removeSubscription, subscriptions, sendPush } from "./push.js";
 
 // Galds server: serves the built app (dist/) and a small JSON API. Phones reach it through Tailscale.
@@ -212,6 +213,22 @@ async function api(req, res, url) {
     }
   }
 
+  // Rimi receipts (invoice PDFs from Mans Rimi): prices paid and the usual buys.
+  if (route === "GET /api/receipts") {
+    const r = readReceipts();
+    return send(res, 200, { count: r.length, first: r[0]?.date || null, last: r[r.length - 1]?.date || null });
+  }
+  if (route === "POST /api/receipts") {
+    const body = await readBody(req, 40e6);
+    try {
+      const { state, ...result } = await importReceiptUploads(body.files);
+      // New prices change the product map: send it along so the estimate updates at once.
+      return send(res, 200, { ...result, state, ...(result.prices.length ? { data: loadData() } : {}) });
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
+
   if (route === "POST /api/recipes") {
     const { kind, recipe } = await readBody(req);
     const key = KIND_FILE[kind];
@@ -251,3 +268,9 @@ http
 
 // Missed-Sunday reminders (server/nudge.js).
 if (process.env.GALDS_NUDGES !== "0") startNudges();
+// Usual buys follow the product map: recompute them from the stored receipts on start.
+try {
+  refreshPurchases();
+} catch (e) {
+  console.error("Couldn't refresh purchases:", e.message);
+}
