@@ -15,7 +15,7 @@ export const fridgeActive = (fridge, today) => !!fridge?.date && fridge.date >= 
 
 export function fridgeStock(fridge, ing, today) {
   if (!fridgeActive(fridge, today)) return 0;
-  const item = fridge.items.find((i) => i.n === ing.n && i.u === ing.u);
+  const item = fridge.items.find((i) => i.n.toLowerCase() === String(ing.n).toLowerCase() && i.u === ing.u);
   return item ? item.q : 0;
 }
 
@@ -96,7 +96,7 @@ export const leftoverNames = (fridge, today) => (fridgeActive(fridge, today) ? f
 export const carryActive = (carry, today) => !!carry?.date && carry.date >= addDays(today, -FRIDGE_DAYS) && carry.date <= addDays(today, 7);
 export function carryStock(carry, ing, today) {
   if (!carryActive(carry, today)) return 0;
-  return carry.items.filter((i) => i.n === ing.n && i.u === ing.u).reduce((s, i) => s + i.q, 0);
+  return carry.items.filter((i) => i.n.toLowerCase() === String(ing.n).toLowerCase() && i.u === ing.u).reduce((s, i) => s + i.q, 0);
 }
 export function sanitizeCarry(c) {
   if (!c || typeof c !== "object" || !/^\d{4}-\d{2}-\d{2}$/.test(c.date || "") || !Array.isArray(c.items)) return null;

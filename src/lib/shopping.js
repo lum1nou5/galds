@@ -12,21 +12,41 @@ const LIB_OF = { blocks: "dinners", breakfasts: "breakfasts", snacks: "snacks" }
 export const portions = (days, cfg, meal) => days.reduce((s, d) => s + cfg[d][meal], 0);
 export const multFor = (days, cfg, meal) => portions(days, cfg, meal) / 2;
 
+// Product map spelling when a name differs only by case ("fresh parsley" → "Fresh parsley").
+export function canonicalName(n, products = {}) {
+  const raw = String(n ?? "").trim();
+  if (products[raw]) return raw;
+  const hit = Object.keys(products).find((k) => k.toLowerCase() === raw.toLowerCase());
+  return hit || raw;
+}
+
+const canonIng = (ing, products) => {
+  const n = canonicalName(ing.n, products);
+  return n === ing.n ? ing : { ...ing, n };
+};
+
+// Same name and unit merge even when the spelling's case differs. A different unit stays its own row.
+function mergeAgg(agg, ing, mult, products) {
+  const item = canonIng(ing, products);
+  const key = ingKey(item);
+  const row = agg.find((i) => i.key.toLowerCase() === key.toLowerCase());
+  if (!row) agg.push({ ...item, q: (item.q || 0) * (mult ?? 1), key });
+  else row.q += (ing.q || 0) * (mult ?? 1);
+  return agg;
+}
+
 export function aggregate(plan, cfg, data) {
-  const agg = {};
+  const products = data?.products || {};
+  const agg = [];
   for (const group of ["blocks", "breakfasts", "snacks"]) {
     (plan[group] || []).forEach((b) => {
       const r = (data[LIB_OF[group]] || []).find((x) => x.id === b.id);
       if (!r) return;
       const mult = multFor(b.days, cfg, MEAL_OF[group]);
-      r.ingredients.forEach((ing) => {
-        const key = ingKey(ing);
-        if (!agg[key]) agg[key] = { ...ing, q: 0, key };
-        agg[key].q += ing.q * mult;
-      });
+      r.ingredients.forEach((ing) => mergeAgg(agg, ing, mult, products));
     });
   }
-  return Object.values(agg).filter((i) => i.q > 0);
+  return agg.filter((i) => i.q > 0);
 }
 
 // Grams and millilitres stay exact; countable units (pcs, bunch, cloves, tsp, ...) round up to whole ones.
@@ -39,45 +59,58 @@ export const isStaple = (n, staples) => staples.some((s) => baseName(s) === base
 const weeksBetween = (fromIso, toIso) => (new Date(`${toIso}T12:00:00Z`) - new Date(`${fromIso}T12:00:00Z`)) / (7 * 864e5);
 
 // Pantry stock for an ingredient, if it is still within its shelf life. qty null = "plenty".
+const pantryEntry = (pantry, n) => pantry[n] || Object.entries(pantry).find(([k]) => k.toLowerCase() === String(n).toLowerCase())?.[1];
+
 export function pantryStock(n, pantry, products, today) {
-  const entry = pantry[n];
-  const lasts = products[n]?.lastsWeeks || 0;
+  const entry = pantryEntry(pantry, n);
+  const product = products[n] || productByName(products, n);
+  const lasts = product?.lastsWeeks || 0;
   if (!entry || !lasts || weeksBetween(entry.at, today) >= lasts) return undefined;
   return entry.qty;
 }
 
 // One row per ingredient with everything the UI, the exports and the Rimi skill need.
 // Weekly extras from the diet settings (the pilot's prosciutto, apples every week…), merged into the list.
-function withExtras(items, settings, cfg) {
+function withExtras(items, settings, cfg, products) {
   const out = items.map((i) => ({ ...i }));
   (settings.diet?.extras || []).filter((e) => extraApplies(e, cfg)).forEach((e) => {
-    const key = ingKey(e);
-    const row = out.find((i) => i.key === key);
+    const item = canonIng(e, products);
+    const key = ingKey(item);
+    const row = out.find((i) => i.key.toLowerCase() === key.toLowerCase());
     if (row) {
       row.q += e.q;
       row.extraQ = (row.extraQ || 0) + e.q;
-    } else out.push({ n: e.n, q: e.q, u: e.u, c: e.c, key, extra: true });
+    } else out.push({ n: item.n, q: e.q, u: e.u, c: e.c, key, extra: true });
   });
   return out;
 }
 
 // One-off additions to this week's order (usual buys from the receipts, state.adds), merged like the extras.
 // Something no recipe knows keeps the receipt's product name and last price (`p`, `price`).
-function withAdds(items, adds) {
+function withAdds(items, adds, products) {
   const out = items;
   (adds || []).forEach((a) => {
-    const key = ingKey(a);
-    const row = out.find((i) => i.key === key);
+    const item = canonIng(a, products);
+    const key = ingKey(item);
+    const row = out.find((i) => i.key.toLowerCase() === key.toLowerCase());
     if (row) {
       row.q += a.q;
       row.addedQ = (row.addedQ || 0) + a.q;
-    } else out.push({ n: a.n, q: a.q, u: a.u, c: a.c, key, added: true, ...(a.p ? { p: a.p, price: a.price } : {}) });
+    } else out.push({ n: item.n, q: a.q, u: a.u, c: a.c, key, added: true, ...(a.p ? { p: a.p, price: a.price } : {}) });
   });
   return out;
 }
 
 const addedProduct = (ing) =>
   ing.p ? { product: ing.p, lv: ing.n, ...(typeof ing.price === "number" ? { price: ing.price } : {}), ...(ing.u === "pcs" ? { packQty: 1 } : { loose: true }) } : null;
+
+// A tick stored as "fresh parsley__stalks" still applies to "Fresh parsley__stalks".
+const haveFlag = (have, key) => {
+  if (have[key] !== undefined) return have[key];
+  const want = key.toLowerCase();
+  const found = Object.keys(have).find((k) => k.toLowerCase() === want);
+  return found === undefined ? undefined : have[found];
+};
 
 // Product for a name typed differently (a recipe edit's "fresh parsley" is still "Fresh parsley").
 const productByName = (products, n) => {
@@ -88,13 +121,14 @@ const productByName = (products, n) => {
 export function shoppingRows({ plan, cfg, data, state, today }) {
   const { settings, have = {}, pantry = {} } = state;
   const products = data.products || {};
-  return withAdds(withExtras(aggregate(plan, cfg, data), settings, cfg), state.adds?.[state.weekOf]).map((ing) => {
+  return withAdds(withExtras(aggregate(plan, cfg, data), settings, cfg, products), state.adds?.[state.weekOf], products).map((ing) => {
     const need = roundNeed(ing.q, ing.u);
     const product = products[ing.n] || productByName(products, ing.n) || addedProduct(ing);
     const row = { ...ing, need, buy: need, product, staple: false, have: false, haveReason: null, pantryQty: undefined, fridgeQty: undefined };
+    const ticked = haveFlag(have, ing.key);
     if (isStaple(ing.n, settings.staples)) return { ...row, staple: true, buy: 0 };
-    if (have[ing.key] === true) return { ...row, have: true, haveReason: "ticked", buy: 0 };
-    if (have[ing.key] !== false) {
+    if (ticked === true) return { ...row, have: true, haveReason: "ticked", buy: 0 };
+    if (ticked !== false) {
       const stock = pantryStock(ing.n, pantry, products, today);
       if (stock === null || (stock !== undefined && stock >= ing.q)) return { ...row, have: true, haveReason: "pantry", pantryQty: stock, buy: 0 };
       // Leftovers from the last fridge photo count on top of pantry stock.

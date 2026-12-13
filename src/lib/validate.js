@@ -63,9 +63,12 @@ export function consistencyErrors(libs) {
   libs.flat().forEach((r) =>
     r.ingredients.forEach((i) => {
       const sig = `${i.u}|${i.c}`;
-      if (seen[i.n] && seen[i.n].sig !== sig)
-        errors.push(`"${i.n}" is "${i.u}" / ${i.c} in ${r.id} but "${seen[i.n].sig.replace("|", "\" / ")} in ${seen[i.n].id}`);
-      else seen[i.n] = seen[i.n] || { sig, id: r.id };
+      const lower = i.n.trim().toLowerCase();
+      const prev = seen[lower];
+      if (prev && prev.n !== i.n) errors.push(`"${i.n}" in ${r.id} and "${prev.n}" in ${prev.id} differ only by case`);
+      if (prev && prev.sig !== sig)
+        errors.push(`"${i.n}" is "${i.u}" / ${i.c} in ${r.id} but "${prev.sig.replace("|", "\" / ")} in ${prev.id}`);
+      else if (!prev) seen[lower] = { sig, id: r.id, n: i.n };
     })
   );
   return errors;
