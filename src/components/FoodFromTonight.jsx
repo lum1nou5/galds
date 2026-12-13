@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { tonightFits, atHomeDinners, DEFAULT_EMERGENCY } from "../lib/bridge.js";
 import { addDays, mondayOf, fmtWeekday, fmtMinutes, todayIso } from "../lib/week.js";
-import { Icon } from "../ui.jsx";
+import { Collapse } from "../ui.jsx";
 
 // "Food from tonight": when nothing was ordered for this week (a missed Sunday), plan the days left until Sunday
 // and pick up as soon as Rimi allows. Shown at the top when today isn't covered; a small link otherwise.
@@ -17,6 +17,7 @@ export default function FoodFromTonight({ state, data, action, server, compact =
   const [tonight, setTonight] = useState(null); // null = follow the suggestion
   const [basics, setBasics] = useState(true);
   const [open, setOpen] = useState(!compact);
+  const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const ref = useRef(null);
@@ -27,7 +28,7 @@ export default function FoodFromTonight({ state, data, action, server, compact =
     }
   }, []);
   const withTonight = fit.possible && (tonight ?? fit.fits);
-  const atHome = useMemo(() => (withTonight ? [] : atHomeDinners(data, state, today)), [withTonight, data, state, today]);
+  const atHome = useMemo(() => (withTonight || !more ? [] : atHomeDinners(data, state, today)), [withTonight, more, data, state, today]);
   const emergency = (state.settings.emergency || DEFAULT_EMERGENCY).filter((e) => e.on !== false);
   const pickupWhen = `${fit.pickup.date === today ? "today" : "tomorrow"} from ${fmtMinutes(fit.pickup.from)}`;
   const start = async () => {
@@ -38,6 +39,12 @@ export default function FoodFromTonight({ state, data, action, server, compact =
     setBusy(false);
   };
 
+  // Days this order would cover; not worth a Rimi order for less than two (e.g. on a Sunday).
+  const firstDay = withTonight ? today : addDays(fit.pickup.date, 1);
+  const daysLeft = firstDay > sunday ? 0 : Math.round((Date.parse(sunday) - Date.parse(firstDay)) / 864e5) + 1;
+  if (daysLeft < 2) return null;
+  const fromWord = withTonight ? "tonight" : firstDay === addDays(today, 1) ? "tomorrow" : fmtWeekday(firstDay);
+
   if (compact && !open)
     return (
       <button ref={ref} className="text-btn tap" onClick={() => setOpen(true)} style={{ justifySelf: "start" }}>
@@ -46,52 +53,50 @@ export default function FoodFromTonight({ state, data, action, server, compact =
     );
 
   return (
-    <section ref={ref} id="tonight" className="card card-pad" style={{ display: "grid", gap: 12, marginBottom: 18 }}>
-      <div>
-        <div className="label" style={{ marginBottom: 4 }}>{compact ? "Food from tonight" : "No groceries for this week"}</div>
-        <div className="h-sub">Food from {withTonight ? "tonight" : fit.pickup.date === today ? "tomorrow" : fmtWeekday(addDays(fit.pickup.date, 1))} until {fmtWeekday(sunday)}</div>
-        <div className="note" style={{ marginTop: 4 }}>
-          Plans the days left this week from your calendars and suggests the earliest Rimi pickup: <b style={{ color: "var(--ink)" }}>{pickupWhen}</b>. Next week's regular order stays as it is.
-        </div>
-      </div>
-
-      {fit.possible && (
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-          <div className="note" style={{ color: "var(--ink)" }}>
-            Dinner tonight
-            <br />
-            <span style={{ color: "var(--ink-2)" }}>{withTonight ? `A quick one (under 30 min): ${fit.reason}.` : `Off: ${fit.reason}.`}</span>
-          </div>
-          <button className="pill sm tap hit" data-on={withTonight} aria-pressed={withTonight} onClick={() => setTonight(!withTonight)}>{withTonight ? "On" : "Off"}</button>
-        </div>
-      )}
-
-      {!withTonight && atHome.length > 0 && (
-        <div>
-          <div className="note" style={{ marginBottom: 6, color: "var(--ink)" }}>Tonight from what's at home</div>
-          <div className="rows">
-            {atHome.map((d) => (
-              <div key={d.id} style={{ padding: "8px 0" }}>
-                <div style={{ fontSize: 15 }}>{d.name} <span className="note">· {d.time} min</span></div>
-                <div className="note">{d.missing.length ? `Check you have: ${d.missing.join(", ")}` : "Everything should be at home"}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
+    <section ref={ref} id="tonight" className="card card-pad" style={{ display: "grid", gap: 10 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <div className="note" style={{ color: "var(--ink)" }}>
-          Emergency basics
-          <br />
-          <span style={{ color: "var(--ink-2)" }}>{emergency.map((e) => e.n).join(", ")} (only what the pantry lacks)</span>
+        <div style={{ minWidth: 0 }}>
+          <div className="label" style={{ marginBottom: 2 }}>No groceries this week</div>
+          <div style={{ fontSize: 15, fontWeight: 600 }}>Food from {fromWord} until {fmtWeekday(sunday)}</div>
+          <div className="note">Pickup {pickupWhen}</div>
         </div>
-        <button className="pill sm tap hit" data-on={basics} aria-pressed={basics} onClick={() => setBasics(!basics)}>{basics ? "On" : "Off"}</button>
+        <button className="chip-btn tap hit" disabled={busy || server !== "online"} onClick={start} style={{ background: "var(--ink)", color: "var(--on-ink)", flexShrink: 0 }}>
+          {busy ? "Planning…" : "Plan"}
+        </button>
       </div>
 
-      <button className="btn tap" disabled={busy || server !== "online"} onClick={start}>
-        {busy ? "Planning…" : <><Icon name="clock" size={16} /> Plan food from {withTonight ? "tonight" : "tomorrow"}</>}
+      <button className="text-btn tap" aria-expanded={more} onClick={() => setMore(!more)} style={{ display: "flex", alignItems: "center", gap: 8, justifySelf: "start", color: "var(--ink-2)" }}>
+        Options <span className="pm" style={{ width: 10, height: 10 }} />
       </button>
+      <Collapse open={more}>
+        <div style={{ display: "grid", gap: 12, paddingTop: 2 }}>
+          {fit.possible && (
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+              <div className="note" style={{ color: "var(--ink)" }}>
+                Dinner tonight
+                <br />
+                <span style={{ color: "var(--ink-2)" }}>{withTonight ? `A quick one: ${fit.reason}.` : `Off: ${fit.reason}.`}</span>
+              </div>
+              <button className="pill sm tap hit" data-on={withTonight} aria-pressed={withTonight} onClick={() => setTonight(!withTonight)}>{withTonight ? "On" : "Off"}</button>
+            </div>
+          )}
+          {!withTonight && atHome.length > 0 && (
+            <div className="note">
+              <span style={{ color: "var(--ink)" }}>Tonight from what's at home:</span> {atHome.map((d) => d.name).join(" · ")}
+            </div>
+          )}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+            <div className="note" style={{ color: "var(--ink)" }}>
+              Emergency basics
+              <br />
+              <span style={{ color: "var(--ink-2)" }}>Only what the pantry lacks: {emergency.map((e) => e.n).join(", ")}</span>
+            </div>
+            <button className="pill sm tap hit" data-on={basics} aria-pressed={basics} onClick={() => setBasics(!basics)}>{basics ? "On" : "Off"}</button>
+          </div>
+          <div className="note">Next week's regular order stays as it is.</div>
+        </div>
+      </Collapse>
+
       {server !== "online" && <div className="note">Needs the Galds server on your Mac.</div>}
       {error && <div className="note" style={{ color: "var(--danger)" }}>{error}</div>}
       {compact && <button className="text-btn tap" onClick={() => setOpen(false)} style={{ justifySelf: "start" }}>Not now</button>}

@@ -205,8 +205,6 @@ export default function App() {
           <p className="subtitle">Your week from the calendars, meals to match, and one Rimi order.</p>
         </header>
 
-        {needsBridge && <FoodFromTonight state={state} data={library} action={action} server={server} />}
-
         {tabs && (
           <div className="seg" role="tablist" aria-label="Week">
             {tabs.map(([k, label]) => (
@@ -215,18 +213,34 @@ export default function App() {
           </div>
         )}
 
+        {/* The fridge check comes first: it's the first thing done when planning. */}
+        {shownTab === "bridge" && bridgeView
+          ? bridgeRows && <FridgeCard week state={state} library={library} rows={bridgeRows} update={update} server={server} onSaveWeek={saveFridgeForWeek} />
+          : shownTab !== "this" &&
+            plan &&
+            rows && (
+              <FridgeCard
+                state={state}
+                library={library}
+                rows={rows}
+                update={update}
+                server={server}
+                onPlanAround={planAgain}
+                canReplan={!(state.order.weekOf === state.weekOf && state.order.status !== "none")}
+              />
+            )}
+
         {current && (!tabs || shownTab === (current.key === "main" ? "next" : current.key === "cooking" ? "this" : "bridge")) && (
           <TodayCard week={current} data={currentData} made={state.made} date={today} onMade={markMade} onInstead={madeOther} />
         )}
 
         {shownTab === "bridge" && bridgeView ? (
           <>
-            <BridgeHeader bridge={state.bridge} action={action} server={server} onReplan={() => update((s) => (s.bridge ? replanBridge(s) : s))} />
             {renderGroup("blocks", null, "bridge")}
             {renderGroup("breakfasts", null, "bridge")}
             {renderGroup("snacks", null, "bridge")}
-            {bridgeRows && <FridgeCard week state={state} library={library} rows={bridgeRows} update={update} server={server} onSaveWeek={saveFridgeForWeek} />}
-            {bridgeRows && <RimiList slot="bridge" state={bridgeView} rows={bridgeRows} update={updFor("bridge")} action={action} server={server} />}
+            {bridgeRows && <RimiList slot="bridge" state={bridgeView} rows={bridgeRows} data={library} update={updFor("bridge")} action={action} server={server} />}
+            <BridgeHeader bridge={state.bridge} action={action} server={server} onReplan={() => update((s) => (s.bridge ? replanBridge(s) : s))} />
           </>
         ) : shownTab === "this" ? (
           <>
@@ -240,19 +254,13 @@ export default function App() {
             {renderGroup("blocks")}
             {renderGroup("breakfasts")}
             {renderGroup("snacks")}
-            {plan && rows && (
-              <FridgeCard
-                state={state}
-                library={library}
-                rows={rows}
-                update={update}
-                server={server}
-                onPlanAround={planAgain}
-                canReplan={!(state.order.weekOf === state.weekOf && state.order.status !== "none")}
-              />
-            )}
-            {plan && rows && <RimiList slot="main" state={state} rows={rows} update={update} action={action} server={server} />}
+            {plan && rows && <RimiList slot="main" state={state} rows={rows} data={library} update={update} action={action} server={server} />}
           </>
+        )}
+        {needsBridge && (
+          <div style={{ marginTop: 26 }}>
+            <FoodFromTonight state={state} data={library} action={action} server={server} />
+          </div>
         )}
         <div style={{ display: "grid", gap: 10, marginTop: 26 }}>
           <AddRecipe data={rawLibrary} action={action} server={server} />

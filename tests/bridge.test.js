@@ -10,7 +10,7 @@ import { seafoodHit } from "../src/lib/validate.js";
 import { rosterMismatches } from "../src/lib/roster.js";
 import { parseIcs } from "../server/ics.js";
 import { nudgeFor } from "../server/nudge.js";
-import { defaultState, sanitizeState } from "../src/lib/state.js";
+import { defaultState, sanitizeState, sanitizeBridge } from "../src/lib/state.js";
 import { DAYS } from "../src/lib/constants.js";
 
 const data = loadData();
@@ -198,9 +198,13 @@ test("nudges: missed week, unplanned next week, unsent by Thursday evening, once
 
 test("bridge state survives sanitizing and is dropped after its Sunday", () => {
   const s = { ...base(), bridge: startBridge(base(), data, { now: riga(THU, "13:00"), rng: seeded(3) }) };
-  const kept = sanitizeState(JSON.parse(JSON.stringify(s)), data);
-  assert.ok(kept.bridge?.plan);
-  assert.ok(DAYS.every((d) => kept.bridge.cfg[d]));
+  const stored = JSON.parse(JSON.stringify(s.bridge));
+  // Pinned dates, so the test doesn't depend on today's date.
+  const kept = sanitizeBridge(stored, data, THU);
+  assert.ok(kept?.plan);
+  assert.ok(DAYS.every((d) => kept.cfg[d]));
+  assert.ok(sanitizeBridge(stored, data, "2026-12-06"), "kept through its Sunday");
+  assert.equal(sanitizeBridge(stored, data, "2026-12-07"), null, "dropped after it");
 });
 
 test("swap goes through every option before repeating, and a short plan needs fewer veg days", async () => {
