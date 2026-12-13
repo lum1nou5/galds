@@ -1,10 +1,9 @@
 import { useRef, useState } from "react";
-import { fmtQty } from "../lib/constants.js";
-import { Icon } from "../ui.jsx";
+import { fmtQty, ingKey } from "../lib/constants.js";
+import { Collapse, Icon } from "../ui.jsx";
 import { emojiFor } from "../lib/emoji.js";
 import { photoToJpeg } from "../lib/photo.js";
 import { buildFridge, fridgeActive, reservedThisWeek } from "../lib/fridge.js";
-import { ingKey } from "../lib/constants.js";
 import { fmtWeekday, todayIso } from "../lib/week.js";
 
 const CONF = { high: null, medium: "estimate", low: "check this" };
@@ -16,6 +15,7 @@ const MAX_PHOTOS = 3;
 export default function FridgeCard({ state, library, rows, update, server, onPlanAround, canReplan, week = false, onSaveWeek }) {
   const fileRef = useRef(null);
   const [scan, setScan] = useState(null); // { busy, previews, items, unmatched, notes, error }
+  const [open, setOpen] = useState(false);
   const today = todayIso();
   const online = server === "online";
   const saved = fridgeActive(state.fridge, today) ? state.fridge : null;
@@ -74,15 +74,17 @@ export default function FridgeCard({ state, library, rows, update, server, onPla
               {scan?.previews?.[0] ? <img src={scan.previews[0]} alt="" /> : <Icon name="camera" size={26} stroke={1.8} />}
             </span>
             <span style={{ minWidth: 0 }}>
-              <span className="h-sub" style={{ display: "block" }}>{scan?.busy ? "Looking in the fridge…" : saved ? "Scan the fridge again" : "Scan the fridge"}</span>
+              <span className="h-sub" style={{ display: "block" }}>{scan?.busy ? "Looking in the fridge…" : saved ? "Scan again" : "Scan the fridge"}</span>
               <span className="note" style={{ display: "block", marginTop: 3 }}>
                 {!online
                   ? "Connect to your Mac to read photos."
                   : scan?.busy
-                    ? "Claude is estimating what's left. This takes a few seconds."
-                    : week
-                      ? `Up to ${MAX_PHOTOS} photos of the fridge and shelves. Claude estimates what's there, you check it, and Galds plans the rest of this week around it.`
-                      : `Up to ${MAX_PHOTOS} photos of the fridge and shelves. Claude estimates what's left, you check it, and next week's list buys less.`}
+                    ? "Estimating what's left."
+                    : saved
+                      ? "Up to 3 photos."
+                      : week
+                        ? `Up to ${MAX_PHOTOS} photos. You check the amounts, then the rest of this week is planned around them.`
+                        : `Up to ${MAX_PHOTOS} photos. You check the amounts, then next week's list buys less.`}
               </span>
             </span>
           </label>
@@ -162,26 +164,34 @@ export default function FridgeCard({ state, library, rows, update, server, onPla
 
         {saved && !reviewing && (
           <>
-            <div className="note" style={{ color: "var(--ink)" }}>
-              {week
-                ? counted.length
-                  ? `${counted.length} thing${counted.length === 1 ? "" : "s"} in the fridge, counted for this week (next week gets what's left over):`
-                  : "Nothing from the fridge check is counted."
-                : counted.length
-                  ? `${counted.length} leftover${counted.length === 1 ? "" : "s"} taken off next week's list:`
-                  : "Everything seen is needed for the rest of this week, so nothing comes off next week's list."}
-            </div>
-            {counted.length > 0 && (
-              <div className="pill-row">
-                {counted.map((i) => (
-                  <span key={i.n} className="pill sm" title={i.note || undefined} style={i.useSoon ? { boxShadow: "inset 0 0 0 1px var(--amber)" } : undefined}>
-                    <span className="emoji" aria-hidden="true">{emojiFor(i, products)}</span> {i.n} · {fmtQty(i.q)} {i.u}
-                  </span>
-                ))}
+            <button className="text-btn tap" aria-expanded={open} onClick={() => setOpen(!open)} style={{ justifySelf: "start", color: "var(--ink)" }}>
+              {counted.length
+                ? `${counted.length} leftover${counted.length === 1 ? "" : "s"}${counted.some((i) => i.useSoon) ? ` · ${counted.filter((i) => i.useSoon).length} use soon` : ""}`
+                : "Nothing counted"}
+            </button>
+            <Collapse open={open}>
+              <div style={{ display: "grid", gap: 12 }}>
+                <div className="note" style={{ color: "var(--ink)" }}>
+                  {week
+                    ? counted.length
+                      ? "Counted for this week. Next week gets what's left over."
+                      : "Nothing from the fridge check is counted."
+                    : counted.length
+                      ? "Taken off next week's list."
+                      : "Everything seen is needed for the rest of this week, so nothing comes off next week's list."}
+                </div>
+                {counted.length > 0 && (
+                  <div className="pill-row">
+                    {counted.map((i) => (
+                      <span key={i.n} className="pill sm" title={i.note || undefined} style={i.useSoon ? { boxShadow: "inset 0 0 0 1px var(--amber)" } : undefined}>
+                        <span className="emoji" aria-hidden="true">{emojiFor(i, products)}</span> {i.n} · {fmtQty(i.q)} {i.u}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <button className="text-btn tap" onClick={clear} style={{ justifySelf: "start" }}>Clear fridge check</button>
               </div>
-            )}
-            {counted.some((i) => i.useSoon) && <div className="note">Outlined ones should be used in the next day or two.</div>}
-            <button className="text-btn tap" onClick={clear} style={{ justifySelf: "start" }}>Clear fridge check</button>
+            </Collapse>
           </>
         )}
       </div>
