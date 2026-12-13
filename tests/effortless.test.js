@@ -131,6 +131,8 @@ test("the assistant email names packs and forbids paying, and drops a past clock
   const late = new Date("2026-12-13T21:18:00Z");
   const text = buildAssistantMail({ json, now: late });
   assert.match(text, /Do not pay/);
+  assert.match(text, /meklesana\?query=/);
+  assert.match(text, /Never press Apmaksāt/);
   assert.match(text, /Do not reserve a pickup slot/);
   assert.match(text, /search "vistas fileja"/);
   assert.match(text, /buy 1 × 400 g/);

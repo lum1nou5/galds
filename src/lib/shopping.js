@@ -350,7 +350,8 @@ export function buildAssistantMail({ json, now = new Date() }) {
   };
   return [
     "Fill the Rimi e-veikals cart for Rimi Drive from the list below. The account is already on the right store.",
-    "Do not pay. Do not reserve a pickup slot. Do not place the order. Stop when the cart is full, and reply with what you added, what you substituted, and what you could not find.",
+    "Search each item at https://www.rimi.lv/e-veikals/lv/meklesana?query= plus its search term, and add it with the site's add-to-cart control.",
+    "Do not pay. Do not reserve a pickup slot. Do not place the order. Never press Apmaksāt, Pasūtīt, Maksāt, or Turpināt. Stop on the cart review page, and reply with what you added, what you substituted, and what you could not find.",
     "No fish or seafood of any kind, including anchovies and fish sauce.",
     "Apples: Royal Gala only. Eggs: free-range only (brīvās turēšanas), never cage or barn.",
     "Buy the usual product when it is in stock. Otherwise use the search term. Buy the pack count given, or enough to cover the need, rounded up. For loose produce, buy the weight given.",
