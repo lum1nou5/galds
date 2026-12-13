@@ -135,7 +135,7 @@ function OrderStatus({ o, booked, onBook }) {
   if (order.status === "sent")
     return box("ok", "check", <>
       <b>Sent to your shopping assistant</b>
-      <div>Emailed to {order.sentTo} {when(order.sentAt)}. It fills the Rimi cart; then book the slot and pay in <a href={RIMI_CART} target="_blank" rel="noreferrer" className="state-ok" style={{ fontWeight: 700 }}>Rimi</a>.</div>
+      <div>Emailed {when(order.sentAt)}. They fill the Rimi cart; then book the slot and pay in <a href={RIMI_CART} target="_blank" rel="noreferrer" className="state-ok" style={{ fontWeight: 700 }}>Rimi</a>.</div>
     </>);
   if (order.status === "manual") return null; // the checklist below says it all
   if (order.status === "filling") return box("wait", "clock", <><b>Filling your Rimi cart…</b><div>Cowork is adding the items now.</div></>);
@@ -385,7 +385,7 @@ export default function RimiList({ slot = "main", state, rows, data, update, act
         <p className="note" style={{ margin: 0 }}>
           {server === "online"
             ? f.via === "email"
-              ? `Send to Rimi emails this list to ${f.opts?.email?.to || settings.assistant?.email}, your shopping assistant.`
+              ? "Send to Rimi emails this list to your shopping assistant. The address is in Settings."
               : f.via === "hand"
                 ? "You fill the Rimi cart yourself from a checklist with the Latvian search terms."
                 : "Claude on your Mac fills the Rimi cart from this list (or Cowork's next run). It never books a slot, checks out or pays."
@@ -402,7 +402,7 @@ export default function RimiList({ slot = "main", state, rows, data, update, act
           ) : barState === "manual" ? (
             <><b className="state-wait">Shopping by hand</b>{Object.keys(o.order.got || {}).length} of {o.order.json?.items?.length || 0} in the cart</>
           ) : barState === "sent" ? (
-            <><b className="state-ok">✓ Sent to assistant</b>{o.order.sentTo}</>
+            <><b className="state-ok">✓ Sent</b>Book the pickup and pay in Rimi</>
           ) : barState === "filled" ? (
             <><b className="state-ok">✓ Cart ready</b>{o.order.result?.cartTotal ? money(o.order.result.cartTotal) : "Check out in Rimi"}</>
           ) : barState === "approved" || barState === "filling" ? (
