@@ -34,8 +34,34 @@ const recentIds = (history, weeks = 2) => new Set(history.slice(-weeks).flatMap(
 
 const perishables = (recipe) => recipe.ingredients.filter((i) => PERISHABLE.has(i.c)).map((i) => i.n);
 
+// Less waste, by pack: how much of each perishable the plan already needs (in the recipe's unit), so a
+// candidate that fits in the rest of an open pack (the other 250 g of a 500 g chicken pack) comes up more often.
+// `scale` is servings / 2 (recipes are per 2 servings), e.g. 2 for a two-day block for two people.
+function track(ctx, r, scale = 1) {
+  for (const i of r.ingredients) {
+    if (!PERISHABLE.has(i.c)) continue;
+    ctx.planned.add(i.n);
+    const key = `${i.n}|${i.u}`;
+    ctx.amounts.set(key, (ctx.amounts.get(key) || 0) + i.q * scale);
+  }
+}
+
+// What's left in the packs already being bought for an ingredient (0 if nothing open or no pack size known).
+export function openPackSpare(ctx, n, u) {
+  const pack = ctx.products?.[n]?.packQty;
+  const need = ctx.amounts.get(`${n}|${u}`) || 0;
+  if (!pack || !need || ctx.products[n].loose) return 0;
+  return Math.ceil(need / pack - 1e-9) * pack - need;
+}
+
+// Ingredients of a candidate that would use up an open pack instead of starting a new one.
+export function fillsOpenPacks(r, ctx, scale = 1) {
+  return r.ingredients.filter((i) => PERISHABLE.has(i.c) && i.q * scale <= openPackSpare(ctx, i.n, i.u) * 1.1 + 1e-9).map((i) => i.n);
+}
+
 // Weight for a candidate: loved x2, eaten in the last two weeks x0.25, high protein favoured (diet.highProtein),
-// and (with lessWaste) +35% per perishable ingredient it shares with what's already planned.
+// and (with lessWaste) +35% per perishable ingredient it shares with what's already planned, plus another +60% for
+// each one that fits in a pack the plan has already opened (up to two).
 function weight(r, ctx) {
   let w = proteinWeight(r, ctx.diet);
   if (ctx.ratings[r.id] === "love") w *= 2;
@@ -48,6 +74,8 @@ function weight(r, ctx) {
   if (ctx.lessWaste && ctx.planned.size) {
     const shared = perishables(r).filter((n) => ctx.planned.has(n)).length;
     w *= 1 + 0.35 * Math.min(shared, 4);
+    const fills = new Set(fillsOpenPacks(r, ctx, ctx.scale || 1)).size;
+    w *= 1 + 0.6 * Math.min(fills, 2);
   }
   return w;
 }
@@ -63,23 +91,30 @@ function weightedPick(list, ctx, rng) {
   return list[list.length - 1];
 }
 
-function pickFrom(pool, used, ctx, rng) {
+function pickFrom(pool, used, ctx, rng, scale = 1) {
   const fresh = pool.filter((r) => !used.has(r.id));
   const list = fresh.length ? fresh : pool;
   if (!list.length) return null;
+  ctx.scale = scale;
   const pick = weightedPick(list, ctx, rng);
   used.add(pick.id);
-  perishables(pick).forEach((n) => ctx.planned.add(n));
+  track(ctx, pick, scale);
   return pick;
 }
 
-const ctxFor = ({ ratings = {}, history = [], filters, diet, leftovers = [] }) => ({
+// Servings / 2 for a dinner block (recipes are per 2 servings); two people a day when there's no day config.
+const blockScale = (days, cfg) => days.reduce((n, d) => n + (cfg?.[d]?.dinner ?? 2), 0) / 2;
+
+const ctxFor = ({ ratings = {}, history = [], filters, diet, leftovers = [], products = {} }) => ({
   ratings,
   diet,
   leftovers: new Set(leftovers),
   recent: recentIds(history),
   lessWaste: !!filters.lessWaste,
   planned: new Set(),
+  amounts: new Map(),
+  products,
+  scale: 1,
 });
 
 function batchPool(data, filters, ratings, diet) {
@@ -91,7 +126,7 @@ const isVeg = (data, id) => !!data.dinners.find((r) => r.id === id)?.veg;
 const vegDays = (blocks, data) => blocks.reduce((n, b) => n + (isVeg(data, b.id) ? b.days.length : 0), 0);
 
 export function planDinners({ cfg, filters, data, ratings = {}, history = [], locks = {}, diet, rng = Math.random, ctx }) {
-  ctx = ctx || ctxFor({ ratings, history, filters, diet });
+  ctx = ctx || ctxFor({ ratings, history, filters, diet, products: data.products });
   const pool = dinnerPool(data.dinners, filters, ratings, diet);
   const batch = batchPool(data, filters, ratings, diet);
   const used = new Set();
@@ -105,13 +140,13 @@ export function planDinners({ cfg, filters, data, ratings = {}, history = [], lo
     const r = locked(days);
     if (r) {
       used.add(r.id);
-      perishables(r).forEach((n) => ctx.planned.add(n));
+      track(ctx, r, blockScale(days, cfg));
     }
     return r;
   });
   const entries = blocks
     .map((days, i) => {
-      const r = picks[i] || pickFrom(days.length > 1 ? batch : pool, used, ctx, rng);
+      const r = picks[i] || pickFrom(days.length > 1 ? batch : pool, used, ctx, rng, blockScale(days, cfg));
       return r ? { days, id: r.id, fixed: !!picks[i] } : null;
     })
     .filter(Boolean);
@@ -152,7 +187,7 @@ const breakfastPool = (data, ratings, diet) => data.breakfasts.filter((r) => rat
 const snackPool = (data, ratings, diet) => (data.snacks || []).filter((r) => ratings[r.id] !== "never" && dietAllows(r, diet, { shared: false }));
 
 export function planWeek({ cfg, filters, data, ratings = {}, history = [], locks = {}, diet, leftovers = [], rng = Math.random }) {
-  const ctx = ctxFor({ ratings, history, filters, diet, leftovers });
+  const ctx = ctxFor({ ratings, history, filters, diet, leftovers, products: data.products });
   const blocks = planDinners({ cfg, filters, data, ratings, history, locks, diet, rng, ctx });
   const bfDays = mealDays(cfg, "breakfast");
   const bfCount = bfDays.length <= 2 ? 1 : bfDays.length <= 4 ? 2 : 3;
@@ -164,7 +199,7 @@ export function planWeek({ cfg, filters, data, ratings = {}, history = [], locks
 // Swap one entry in a plan group ("blocks" | "breakfasts" | "snacks") for a different recipe.
 // skip: recipes already shown in this slot by earlier swaps, so tapping Swap goes through every option
 // before any comes back (once all have been shown it starts over).
-export function swapInPlan({ plan, group, idx, filters, data, ratings = {}, history = [], diet, leftovers = [], skip = [], rng = Math.random }) {
+export function swapInPlan({ plan, group, idx, filters, data, ratings = {}, history = [], diet, leftovers = [], skip = [], cfg = null, rng = Math.random }) {
   const entry = plan[group][idx];
   const usedIds = plan[group].map((b) => b.id);
   let pool;
@@ -183,13 +218,14 @@ export function swapInPlan({ plan, group, idx, filters, data, ratings = {}, hist
   const fresh = unused.filter((r) => !skip.includes(r.id));
   const list = fresh.length ? fresh : unused.length ? unused : pool;
   if (!list.length) return plan;
-  const ctx = ctxFor({ ratings, history, filters, diet, leftovers });
+  const ctx = ctxFor({ ratings, history, filters, diet, leftovers, products: data.products });
   const lib = group === "blocks" ? data.dinners : group === "breakfasts" ? data.breakfasts : data.snacks;
   plan[group].forEach((b, i) => {
     if (i === idx) return;
     const r = lib.find((x) => x.id === b.id);
-    if (r) perishables(r).forEach((n) => ctx.planned.add(n));
+    if (r) track(ctx, r, group === "blocks" ? blockScale(b.days, cfg) : 1);
   });
+  ctx.scale = group === "blocks" ? blockScale(entry.days, cfg) : 1;
   const pick = weightedPick(list, ctx, rng);
   return { ...plan, [group]: plan[group].map((b, i) => (i === idx ? { ...b, id: pick.id } : b)) };
 }

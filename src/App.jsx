@@ -74,7 +74,7 @@ export default function App() {
       const key = `${slot}|${s.weekOf}|${group}|${entry.days.join()}`;
       const seen = shown.current.get(key) || new Set();
       seen.add(entry.id);
-      const plan = swapInPlan({ ...ctx(s, slotData(slot)), plan: s.plan, group, idx, skip: [...seen] });
+      const plan = swapInPlan({ ...ctx(s, slotData(slot)), plan: s.plan, group, idx, skip: [...seen], cfg: s.cfg });
       const pick = plan[group][idx].id;
       // Everything has been shown once: start the round again.
       shown.current.set(key, seen.has(pick) ? new Set([entry.id]) : seen.add(pick));
