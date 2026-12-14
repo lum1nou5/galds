@@ -228,6 +228,56 @@ export function applyResult(state, data, result) {
   };
 }
 
+const ANSWERABLE = new Set(["sent", "sending", "filled"]);
+
+// lum1nou5 said yes or no to one pickup slot. This does not book it and does not change the order.
+export function answerSlot(state, yes, at = `${new Date().toISOString()}.${Math.random().toString(36).slice(2, 8)}`) {
+  const status = state.order?.status || "none";
+  if (!ANSWERABLE.has(status)) throw new Error(`Order is "${status}", nothing to answer`);
+  return {
+    ...state,
+    order: {
+      ...state.order,
+      slotAnswer: { yes: !!yes, at, emailed: null, error: null },
+    },
+  };
+}
+
+// The short yes/no email finished. A newer answer in the meantime wins. A failure stays on the answer, not the order.
+export function noteSlotEmail(state, slot, { at, emailed = false, error = null }) {
+  return withSlot(state, slot, (v) => {
+    const a = v.order?.slotAnswer;
+    if (!a || a.at !== at) return v;
+    return {
+      ...v,
+      order: {
+        ...v.order,
+        slotAnswer: {
+          ...a,
+          emailed: emailed ? new Date().toISOString() : null,
+          error: error ? String(error).slice(0, 300) : null,
+        },
+      },
+    };
+  });
+}
+
+// The person says the cart is ready. The app has not seen tofu's reply and has not opened Rimi.
+export function markCartReady(state) {
+  const status = state.order?.status || "none";
+  if (status !== "sent") throw new Error(`Order is "${status}", not sent`);
+  return {
+    ...state,
+    order: {
+      ...state.order,
+      status: "filled",
+      filledAt: new Date().toISOString(),
+      readySource: "app",
+      result: null,
+    },
+  };
+}
+
 export function failOrder(state, message) {
   return { ...state, order: { ...state.order, status: "error", error: String(message).slice(0, 500), failedAt: new Date().toISOString() } };
 }

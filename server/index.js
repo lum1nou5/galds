@@ -3,12 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { ROOT, loadData, saveLibrary, KIND_FILE } from "./data.js";
 import { readState, writeState, updateState } from "./store.js";
-import { approveSlot, cancelSlot, syncCalendar, markBooked, markSending, markManual, failOrder, finishEmail, tickItem, startBridgeIn, clearBridge } from "./core.js";
+import { approveSlot, cancelSlot, syncCalendar, markBooked, markSending, markManual, failOrder, finishEmail, tickItem, startBridgeIn, clearBridge, answerSlot, noteSlotEmail, markCartReady } from "./core.js";
 import { withSlot, slotView, slotOf } from "../src/lib/slots.js";
 import { calendarStatus, saveCalendars, syncFromLinks, thisWeekCfg } from "./calendars.js";
 import { startNudges } from "./nudge.js";
 import { mondayOf, todayIso, fmtWeekday } from "../src/lib/week.js";
 import { buildAssistantMail } from "../src/lib/shopping.js";
+import { buildSlotAnswerMail } from "../src/lib/orderCopy.js";
 import { sendAssistantEmail, mailReady } from "./mail.js";
 import { sanitizeState } from "../src/lib/state.js";
 import { recipeErrors } from "../src/lib/validate.js";
@@ -180,6 +181,39 @@ async function api(req, res, url) {
         startFillNow(slot);
       }
       return send(res, 200, { state: readState() });
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
+
+  if (route === "POST /api/order/slot-answer") {
+    const body = await readBody(req);
+    const slot = slotOf(body.slot);
+    try {
+      const s = updateState((st) => withSlot(st, slot, (v) => answerSlot(v, !!body.yes)));
+      const v = slotView(s, slot);
+      const answer = v.order.slotAnswer;
+      const assistant = s.settings?.assistant || {};
+      const ready = mailReady();
+      // A short yes or no only. Never the shopping list, and a failure does not fail the order.
+      if (assistant.via === "email" && assistant.email && ready.ok) {
+        const text = buildSlotAnswerMail({ yes: answer.yes, pickup: v.pickup, now: new Date() });
+        const subject = answer.yes ? "Galds: yes, you may reserve one slot" : "Galds: do not reserve a slot";
+        const at = answer.at;
+        sendAssistantEmail({ to: assistant.email, subject, text })
+          .then(() => updateState((st) => noteSlotEmail(st, slot, { at, emailed: true })))
+          .catch((e) => updateState((st) => noteSlotEmail(st, slot, { at, error: e.message })));
+      }
+      return send(res, 200, { state: readState() });
+    } catch (e) {
+      return send(res, 400, { error: e.message });
+    }
+  }
+
+  if (route === "POST /api/order/cart-ready") {
+    const body = await readBody(req);
+    try {
+      return send(res, 200, { state: updateState((st) => withSlot(st, slotOf(body.slot), markCartReady)) });
     } catch (e) {
       return send(res, 400, { error: e.message });
     }

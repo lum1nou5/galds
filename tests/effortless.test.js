@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { shoppingRows, buildListText, buildShareText, buildAssistantMail, canonicalName, listExceptions, listsMatch } from "../src/lib/shopping.js";
 import { pickupAdvice } from "../src/lib/pickup.js";
 import { homeMode, screenMode, cookingLead } from "../src/lib/home.js";
-import { displayName, orderFailureCopy } from "../src/lib/orderCopy.js";
+import { displayName, orderFailureCopy, buildSlotAnswerMail } from "../src/lib/orderCopy.js";
 import { consistencyErrors } from "../src/lib/validate.js";
 import { DAYS } from "../src/lib/constants.js";
 import { defaultState } from "../src/lib/state.js";
@@ -172,6 +172,52 @@ test("cooking leads with today, and the next-week tab stays the list", () => {
   assert.equal(cookingLead("cooking", { tabs: true, shownTab: "next", currentKey: "cooking" }), false);
   assert.equal(cookingLead("planning", { tabs: false }), false);
   assert.equal(cookingLead("sent", { tabs: false }), false);
+});
+
+test("a yes mail may reserve one slot, and a no mail forbids it", () => {
+  const now = new Date("2026-12-13T10:00:00+02:00");
+  const pickup = { date: "2026-12-20", status: "book", from: "14:00", to: "18:00", label: "Sun 20 Dec" };
+  const yes = buildSlotAnswerMail({ yes: true, pickup, now });
+  assert.match(yes, /said yes/);
+  assert.match(yes, /between 14:00 and 18:00/);
+  assert.match(yes, /Do not pay/);
+  assert.doesNotMatch(yes, /Items:/);
+  const no = buildSlotAnswerMail({ yes: false, pickup, now });
+  assert.match(no, /Do not reserve a pickup slot/);
+  assert.match(no, /Do not pay/);
+  assert.doesNotMatch(no, /between 14:00/);
+  const past = buildSlotAnswerMail({ yes: true, pickup: { ...pickup, date: "2026-12-13" }, now: new Date("2026-12-14T10:00:00+02:00") });
+  assert.match(past, /earliest remaining/);
+  assert.doesNotMatch(past, /between 14:00/);
+  const manual = buildSlotAnswerMail({ yes: true, pickup: { date: "2026-12-20", status: "manual", reason: "night duty on Saturday" }, now });
+  assert.match(manual, /Do not reserve a pickup slot/);
+  assert.match(manual, /night duty/);
+});
+
+test("a slot answer does not book, and marking the cart ready does not open Rimi", async () => {
+  const { answerSlot, noteSlotEmail, markCartReady } = await import("../server/core.js");
+  const base = { ...defaultState(), weekOf: "2026-12-14", order: { status: "sent", weekOf: "2026-12-14" }, booked: null };
+  const answered = answerSlot(base, true, "2026-12-14T10:00:00.000Z");
+  assert.equal(answered.order.status, "sent");
+  assert.equal(answered.order.slotAnswer.yes, true);
+  assert.equal(answered.booked, null);
+  const noted = noteSlotEmail(answered, "main", { at: answered.order.slotAnswer.at, emailed: true });
+  assert.equal(typeof noted.order.slotAnswer.emailed, "string");
+  const newer = answerSlot(noted, false, "2026-12-14T10:00:01.000Z");
+  const stale = noteSlotEmail(newer, "main", { at: answered.order.slotAnswer.at, error: "down" });
+  assert.equal(stale.order.slotAnswer.yes, false);
+  assert.equal(stale.order.slotAnswer.error, null);
+  assert.equal(stale.order.status, "sent");
+  const failed = noteSlotEmail(answered, "main", { at: answered.order.slotAnswer.at, error: "down" });
+  assert.equal(failed.order.status, "sent");
+  assert.match(failed.order.slotAnswer.error, /down/);
+  const ready = markCartReady(base);
+  assert.equal(ready.order.status, "filled");
+  assert.equal(ready.order.readySource, "app");
+  assert.equal(ready.order.result, null);
+  assert.equal(ready.booked, null);
+  assert.throws(() => markCartReady(ready));
+  assert.throws(() => answerSlot({ ...base, order: { status: "none", weekOf: "2026-12-14" } }, true));
 });
 
 test("a finished email doesn't overwrite a cancel or a newer send", async () => {

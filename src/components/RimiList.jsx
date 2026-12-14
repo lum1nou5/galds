@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { CAT_ORDER, fmtQty } from "../lib/constants.js";
 import { groupRows, costSummary, buildListText, buildShareText, toBuy, listExceptions, listsMatch } from "../lib/shopping.js";
 import { displayName, orderFailureCopy } from "../lib/orderCopy.js";
+import { pickupAdvice } from "../lib/pickup.js";
 import UsualBuys from "./UsualBuys.jsx";
 import { typicalSpend } from "../lib/receipts.js";
 import { Collapse, Icon, money, downloadText, copyText, useFlash } from "../ui.jsx";
 import { addDays, fmtDay, fmtWeekday, todayIso } from "../lib/week.js";
-import { pickupAdvice } from "../lib/pickup.js";
 
 const when = (iso) =>
   new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Riga" }).format(new Date(iso));
@@ -148,6 +148,16 @@ function OrderStatus({ o, booked, onBook }) {
     const copy = orderFailureCopy(order.error);
     return box("err", "warn", <><b>{copy.title}</b><div>{order.error}</div></>);
   }
+  if (order.status === "filled" && order.readySource === "app" && !order.result) {
+    return box("ok", "check", <>
+      <b>Cart ready</b>
+      <div>You marked it ready. Tofu's reply isn't read from here. You pay in <a href={RIMI_CART} target="_blank" rel="noreferrer" className="state-ok" style={{ fontWeight: 700 }}>Rimi</a>.</div>
+      <div className="note" style={{ marginTop: 8, color: "var(--ink)" }}>
+        Paid? Galds spots the booked slot in Rimi on the next Cowork run and adds it to your calendar, or{" "}
+        <button className="text-btn tap" onClick={onBook} style={{ padding: 0 }}>enter it now</button>.
+      </div>
+    </>);
+  }
   if (order.status === "filled") {
     const r = order.result || {};
     const lines = [...(r.substituted || []).map((s) => `${s.item} → ${s.product}`), ...(r.notFound || []).map((s) => `Missing: ${s.item}${s.reason ? ` (${s.reason})` : ""}`)];
@@ -256,6 +266,48 @@ function FillChooser({ f, preferred }) {
   );
 }
 
+// Yes or no to one pickup slot, and a note that the cart is ready. Neither one books or pays.
+function SlotAsk({ state, slot, run, busy }) {
+  const order = state.order || {};
+  const answer = order.slotAnswer;
+  const pickup = state.pickup;
+  const via = state.settings?.assistant?.via;
+  if (order.weekOf !== state.weekOf || !["sent", "sending", "filled"].includes(order.status)) return null;
+  if (pickup?.status !== "book" && pickup?.status !== "manual") return null;
+  const advice = pickup.status === "book" ? pickupAdvice(pickup) : null;
+  const ask = !answer || answer.error;
+  const said = () => {
+    if (!answer) return null;
+    if (answer.error) return answer.yes ? "The yes didn't reach tofu. Try again." : "That didn't reach tofu. Try again.";
+    if (!answer.yes) return "You said not this time. Tofu will not reserve a slot.";
+    if (via !== "email") return "You said yes. Saved in the app. This way of filling the cart doesn't email tofu. You still pay.";
+    if (!answer.emailed) return "You said yes. Sending that to tofu…";
+    return "You said yes. Tofu can reserve the slot. You still pay.";
+  };
+  const prompt = pickup.status === "manual"
+    ? `This week you pick the slot${pickup.reason ? ` (${pickup.reason})` : ""}. Tofu will not reserve one.`
+    : advice?.advice === "past" || advice?.advice === "started"
+      ? "The suggested window has passed. Yes means the earliest slot that still fits, never before 12:00."
+      : `Pickup ${pickup.label || ""}, ${pickup.from}–${pickup.to}. Tofu reserves one slot only if you say yes. You pay in Rimi.`;
+  return (
+    <div style={{ display: "grid", gap: 10 }}>
+      <p className="note" style={{ margin: 0, color: answer?.error ? "var(--danger)" : "var(--ink)" }}>{said() || prompt}</p>
+      {ask && pickup.status === "book" && (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          <button className="btn tap" disabled={busy} onClick={() => run("/api/order/slot-answer", { slot, yes: true })}>Yes</button>
+          <button className="btn tap" disabled={busy} onClick={() => run("/api/order/slot-answer", { slot, yes: false })} style={{ background: "var(--fill)", color: "var(--ink)" }}>Not this time</button>
+        </div>
+      )}
+      {ask && pickup.status === "manual" && (
+        <button className="btn tap" disabled={busy} onClick={() => run("/api/order/slot-answer", { slot, yes: false })}>Tell tofu not to reserve</button>
+      )}
+      {order.status === "sent" && (
+        <button className="text-btn tap" disabled={busy} onClick={() => run("/api/order/cart-ready", { slot })} style={{ justifySelf: "start" }}>The cart is ready</button>
+      )}
+    </div>
+  );
+}
+
 export default function RimiList({ slot = "main", state, rows, data, update, action, server, folded = false, cookJob = null }) {
   const [copied, flashCopied] = useFlash();
   const [exported, flashExported] = useFlash();
@@ -350,7 +402,10 @@ export default function RimiList({ slot = "main", state, rows, data, update, act
       {booking ? (
         <BookForm initial={bookInitial} busy={o.busy} onSave={saveBooking} onCancel={() => setBooking(false)} />
       ) : (
-        <OrderStatus o={o} booked={booked} onBook={() => setBooking(true)} />
+        <>
+          <OrderStatus o={o} booked={booked} onBook={() => setBooking(true)} />
+          <SlotAsk state={state} slot={slot} run={o.run} busy={o.busy} />
+        </>
       )}
       {!booking && o.current && o.order.status === "manual" && (
         <ManualList order={o.order} busy={o.busy} onBook={() => setBooking(true)} onTick={(name, on) => o.run("/api/order/tick", { slot, name, on })} />
