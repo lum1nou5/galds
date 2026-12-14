@@ -5,16 +5,13 @@ import { fmtWeekday } from "../lib/week.js";
 
 const MEAL_LABEL = { breakfast: "Breakfast", snack: "Commute snack", dinner: "Dinner" };
 
-// Today's meals from the week being cooked. The next unmade meal shows its method here.
+// Today's meals from the week being cooked. Every meal shows its method; a tap on the name closes that one.
 export default function TodayCard({ week, data, made, date, onMade, onInstead }) {
   const day = dayOf(week.weekOf, date);
   const meals = day ? mealsOn(week, day) : [];
   const done = made[date] || {};
-  const unmade = meals.find((m) => !done[m.meal])?.meal ?? null;
-  // undefined follows the next unmade meal; null means the person closed it.
-  const [picked, setPicked] = useState(undefined);
+  const [closed, setClosed] = useState(() => new Set());
   if (!meals.length) return null;
-  const openMeal = picked === undefined ? unmade : picked;
   const madeDays = (meal) => Object.keys(made).filter((d) => made[d][meal]).map((d) => dayOf(week.weekOf, d)).filter(Boolean);
   const anySwap = meals.some(({ meal, group, entry }) => {
     if (done[meal]) return false;
@@ -39,7 +36,7 @@ export default function TodayCard({ week, data, made, date, onMade, onInstead })
             : [...new Map(week.plan[group].filter((e) => e.id !== entry.id && (group !== "blocks" || (e.days.length === entry.days.length && !e.days.some((d) => taken.includes(d))))).map((e) => [e.id, e])).values()]
                 .map((e) => recipeIn(data, group, e.id))
                 .filter(Boolean);
-          const open = openMeal === meal && !madeId;
+          const open = !madeId && !closed.has(meal);
           return (
             <div key={meal} style={{ padding: "14px 18px" }}>
               <div className="label" style={{ marginBottom: 6, color: "var(--ink-2)" }}>
@@ -47,7 +44,7 @@ export default function TodayCard({ week, data, made, date, onMade, onInstead })
                 {leftovers ? ` · leftovers from ${entry.days[0]}` : ""}
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <button className="tap-soft" aria-expanded={open} onClick={() => setPicked(open ? null : meal)} style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
+                <button className="tap-soft" aria-expanded={open} onClick={() => setClosed((prev) => { const next = new Set(prev); if (next.has(meal)) next.delete(meal); else next.add(meal); return next; })} style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
                   <div className="h-sub" style={{ opacity: madeId ? 0.55 : 1 }}>{r.name}</div>
                 </button>
                 <button className="chip-btn tap hit" data-on={!!madeId} aria-pressed={!!madeId} onClick={() => onMade(meal, madeId ? null : entry.id)} style={madeId ? { color: "var(--green-ink)", background: "var(--green-soft)" } : undefined}>
