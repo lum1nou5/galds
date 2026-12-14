@@ -13,6 +13,11 @@ export function homeMode(state, today) {
   return "sent";
 }
 
+// True when the screen should lead with today's meal. The next-week tab of a split week stays the list.
+export function cookingLead(mode, { tabs = false, shownTab = "next", currentKey = "main" } = {}) {
+  return mode === "cooking" && (!tabs || shownTab === "this" || currentKey !== "cooking");
+}
+
 // Tabs override the week being looked at. "this" is the week being cooked; "bridge" is food from tonight.
 export function screenMode(state, today, tab) {
   if (tab === "bridge") return "bridge";

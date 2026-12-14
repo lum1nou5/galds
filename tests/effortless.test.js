@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { shoppingRows, buildListText, buildShareText, buildAssistantMail, canonicalName, listExceptions, listsMatch } from "../src/lib/shopping.js";
 import { pickupAdvice } from "../src/lib/pickup.js";
-import { homeMode, screenMode } from "../src/lib/home.js";
+import { homeMode, screenMode, cookingLead } from "../src/lib/home.js";
+import { displayName, orderFailureCopy } from "../src/lib/orderCopy.js";
 import { consistencyErrors } from "../src/lib/validate.js";
 import { DAYS } from "../src/lib/constants.js";
 import { defaultState } from "../src/lib/state.js";
@@ -151,6 +152,26 @@ test("the assistant email names packs, forbids paying, and asks before reserving
   assert.doesNotMatch(future, /Do not reserve it/);
   const away = buildAssistantMail({ json: { ...json, pickup: { date: "2026-12-20", status: "manual", reason: "away on Sunday" } }, now: late });
   assert.match(away, /Do not reserve a slot this time/);
+});
+
+test("a lowercase list name is capitalised on screen only", () => {
+  assert.equal(displayName("canned peas"), "Canned peas");
+  assert.equal(displayName("Fresh parsley"), "Fresh parsley");
+  assert.equal(displayName(""), "");
+});
+
+test("an email that never left is not titled as a failed cart", () => {
+  assert.equal(orderFailureCopy("Couldn't email your shopping assistant: down").title, "The list didn't send");
+  assert.equal(orderFailureCopy("Rimi cart timed out").title, "Cart not filled");
+  assert.equal(orderFailureCopy("gmail rejected it").bar, "Tap to send again");
+});
+
+test("cooking leads with today, and the next-week tab stays the list", () => {
+  assert.equal(cookingLead("cooking", { tabs: false, currentKey: "main" }), true);
+  assert.equal(cookingLead("cooking", { tabs: true, shownTab: "this", currentKey: "cooking" }), true);
+  assert.equal(cookingLead("cooking", { tabs: true, shownTab: "next", currentKey: "cooking" }), false);
+  assert.equal(cookingLead("planning", { tabs: false }), false);
+  assert.equal(cookingLead("sent", { tabs: false }), false);
 });
 
 test("a finished email doesn't overwrite a cancel or a newer send", async () => {

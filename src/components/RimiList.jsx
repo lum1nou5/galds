@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { CAT_ORDER, fmtQty } from "../lib/constants.js";
 import { groupRows, costSummary, buildListText, buildShareText, toBuy, listExceptions, listsMatch } from "../lib/shopping.js";
+import { displayName, orderFailureCopy } from "../lib/orderCopy.js";
 import UsualBuys from "./UsualBuys.jsx";
 import { typicalSpend } from "../lib/receipts.js";
 import { Collapse, Icon, money, downloadText, copyText, useFlash } from "../ui.jsx";
-import { CAT_EMOJI, emojiFor } from "../lib/emoji.js";
 import { addDays, fmtDay, fmtWeekday, todayIso } from "../lib/week.js";
 import { pickupAdvice } from "../lib/pickup.js";
 
@@ -144,7 +144,10 @@ function OrderStatus({ o, booked, onBook }) {
     </>);
   if (order.status === "manual") return null; // the checklist below says it all
   if (order.status === "filling") return box("wait", "clock", <><b>Filling your Rimi cart…</b><div>Cowork is adding the items now.</div></>);
-  if (order.status === "error") return box("err", "warn", <><b>Cart not filled</b><div>{order.error}</div></>);
+  if (order.status === "error") {
+    const copy = orderFailureCopy(order.error);
+    return box("err", "warn", <><b>{copy.title}</b><div>{order.error}</div></>);
+  }
   if (order.status === "filled") {
     const r = order.result || {};
     const lines = [...(r.substituted || []).map((s) => `${s.item} → ${s.product}`), ...(r.notFound || []).map((s) => `Missing: ${s.item}${s.reason ? ` (${s.reason})` : ""}`)];
@@ -253,7 +256,7 @@ function FillChooser({ f, preferred }) {
   );
 }
 
-export default function RimiList({ slot = "main", state, rows, data, update, action, server }) {
+export default function RimiList({ slot = "main", state, rows, data, update, action, server, folded = false, cookJob = null }) {
   const [copied, flashCopied] = useFlash();
   const [exported, flashExported] = useFlash();
   const [shared, flashShared] = useFlash();
@@ -275,7 +278,6 @@ export default function RimiList({ slot = "main", state, rows, data, update, act
   const panelRef = useRef(null);
   const [panelVisible, setPanelVisible] = useState(false);
   const { plan, cfg, settings } = state;
-  const products = rows.reduce((m, r) => (r.product ? { ...m, [r.n]: r.product } : m), {});
   const listText = buildListText({ plan, cfg, rows });
   const visible = groupRows(rows.filter((r) => !r.staple));
   const staples = rows.filter((r) => r.staple).map((r) => r.n);
@@ -289,6 +291,7 @@ export default function RimiList({ slot = "main", state, rows, data, update, act
   const sendWord = o.busy ? o.sendLabel : f.via === "hand" ? "Shop it myself" : f.via === "email" ? (o.changed || o.order.status === "error" ? "Send again" : "Send to tofu") : o.sendLabel;
   const [booking, setBooking] = useState(false);
   const [listOpen, setListOpen] = useState(false);
+  const [foldedOpen, setFoldedOpen] = useState(false);
   const [costOpen, setCostOpen] = useState(false);
   const [openKey, setOpenKey] = useState(null);
   const { booked } = state;
@@ -313,10 +316,12 @@ export default function RimiList({ slot = "main", state, rows, data, update, act
     const io = new IntersectionObserver(([e]) => setPanelVisible(e.isIntersecting), { threshold: 0.3 });
     io.observe(panelRef.current);
     return () => io.disconnect();
-  }, [o.current]);
+  }, [o.current, foldedOpen]);
 
   const toggleHave = (r) => update((s) => ({ ...s, have: { ...s.have, [r.key]: !r.have } }));
   const barState = o.current && !o.changed && o.order.status !== "error" ? o.order.status : null;
+  const failure = o.order?.status === "error" ? orderFailureCopy(o.order.error) : null;
+  const showCook = !!(cookJob && !o.showSend && !failure);
   const ordered = o.current;
   const exceptions = listExceptions(rows);
   const showUsual = !["filling", "placed"].includes(ordered ? o.order.status : "") && (!ordered || o.changed || listOpen);
@@ -331,8 +336,7 @@ export default function RimiList({ slot = "main", state, rows, data, update, act
             <Icon name="check" size={14} stroke={2.6} />
           </button>
           <button className="tap-soft" aria-expanded={open} onClick={() => setOpenKey(open ? null : r.key)} style={{ display: "flex", alignItems: "center", gap: 12, flex: 1, minWidth: 0, minHeight: 44, textAlign: "left" }}>
-            <span className="emoji item-emoji" aria-hidden="true">{emojiFor(r, products)}</span>
-            <span className="name" style={{ flex: 1, minWidth: 0 }}>{r.n}</span>
+            <span className="name" style={{ flex: 1, minWidth: 0 }}>{displayName(r.n)}</span>
             <span className="qty">{fmtQty(r.have ? r.need : r.buy)} {r.u}</span>
           </button>
         </div>
@@ -357,7 +361,7 @@ export default function RimiList({ slot = "main", state, rows, data, update, act
         <button className="btn tap" disabled={!o.canSend} onClick={send}>{sendWord}</button>
       )}
       {o.current && ["approved", "filling", "error", "sent", "manual"].includes(o.order.status) && !o.changed && (
-        <button className="text-btn tap" disabled={o.busy} onClick={() => o.run("/api/order/cancel", { slot })} style={{ justifySelf: "start" }}>Cancel order</button>
+        <button className="text-btn danger tap" disabled={o.busy} onClick={() => o.run("/api/order/cancel", { slot })} style={{ justifySelf: "start" }}>Cancel order</button>
       )}
       {o.error && <div className="note" style={{ color: "var(--danger)", whiteSpace: "pre-line" }}>{o.error}</div>}
       {o.showSend && (
@@ -376,9 +380,60 @@ export default function RimiList({ slot = "main", state, rows, data, update, act
     </section>
   );
 
+  const glass = (
+      <div className="glass-bar" data-hidden={panelVisible} aria-hidden={panelVisible} data-state={o.current && !o.changed ? o.order.status : "none"}>
+        <div className="info">
+          {showCook ? (
+            cookJob.done ? <><b>Today's done</b>Nothing left to cook</> : <><b>{cookJob.label}</b>{cookJob.name}</>
+          ) : barState === "placed" && bookedHere ? (
+            booked.date < todayIso() ? <><b className="state-ok">✓ Picked up</b>{fmtWeekday(booked.date)}</> : <><b className="state-ok">✓ Pickup booked</b>{slotLabel(booked)}</>
+          ) : barState === "manual" ? (
+            <><b className="state-wait">Shopping by hand</b>{Object.keys(o.order.got || {}).length} of {o.order.json?.items?.length || 0} in the cart</>
+          ) : barState === "sending" ? (
+            <><b className="state-wait">Sending to tofu…</b>You can leave this screen</>
+          ) : barState === "sent" ? (
+            <><b className="state-ok">✓ Sent to tofu</b>Tofu asks before booking. You pay in Rimi</>
+          ) : barState === "filled" ? (
+            <><b className="state-ok">✓ Cart ready</b>{o.order.result?.cartTotal ? money(o.order.result.cartTotal) : "Check out in Rimi"}</>
+          ) : barState === "approved" || barState === "filling" ? (
+            <><b className="state-wait">{barState === "filling" ? "Filling cart…" : o.order.runner?.status === "running" ? "Starting…" : "Waiting for Cowork"}</b>{state.pickup?.label ? `Pickup ${state.pickup.label}` : "Within a few hours"}</>
+          ) : failure ? (
+            <><b className="state-err">{failure.title}</b>{failure.bar}</>
+          ) : (
+            <><b className="tnum">{buyCount} items</b>{buyCount > 0 ? `≈ ${money(est.total)}` : "Rimi Drive"}</>
+          )}
+        </div>
+        {showCook && !cookJob.done ? (
+          <button className="btn tap" onClick={cookJob.onMark}>Mark made</button>
+        ) : showCook ? (
+          <button className="btn tap" onClick={() => { setFoldedOpen(true); document.getElementById("galds-order")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>Order</button>
+        ) : o.showSend ? (
+          <button className="btn tap" disabled={!o.canSend} onClick={send}>{sendWord}</button>
+        ) : barState === "filled" ? (
+          <button className="btn tap" onClick={() => { setBooking(true); panelRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>I booked it</button>
+        ) : (
+          <button className="btn tap" onClick={() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>Details</button>
+        )}
+      </div>
+  );
+
+  if (folded && !foldedOpen) {
+    return (
+      <>
+        <section className="card" id="galds-order">
+          <button className="acc-head tap-soft" aria-expanded={false} onClick={() => setFoldedOpen(true)}>
+            <span className="acc-title">Order</span>
+            <span className="pm" />
+          </button>
+        </section>
+        {glass}
+      </>
+    );
+  }
+
   return (
     <>
-      <div className="section-head">
+      <div className="section-head" id={folded ? "galds-order" : undefined}>
         <span className="label" style={{ whiteSpace: "nowrap" }}>Rimi list</span>
         <div style={{ display: "flex", gap: 6 }}>
           <button className="chip-btn tap hit" onClick={shareList} disabled={!toBuy(rows).length} style={shared ? { color: "var(--green)" } : undefined}>
@@ -430,7 +485,7 @@ export default function RimiList({ slot = "main", state, rows, data, update, act
         <div>
           {CAT_ORDER.filter((c) => visible[c]).map((cat) => (
             <div key={cat} style={{ marginBottom: 14 }}>
-              <div className="label cat-head" style={{ margin: "0 6px 6px" }}><span className="emoji" aria-hidden="true">{CAT_EMOJI[cat]}</span>{cat}</div>
+              <div className="label cat-head" style={{ margin: "0 6px 6px" }}>{cat}</div>
               <div className="card rows">{visible[cat].map(renderRow)}</div>
             </div>
           ))}
@@ -440,34 +495,7 @@ export default function RimiList({ slot = "main", state, rows, data, update, act
 
       {!ordered && orderPanel}
 
-      <div className="glass-bar" data-hidden={panelVisible} aria-hidden={panelVisible} data-state={o.current && !o.changed ? o.order.status : "none"}>
-        <div className="info">
-          {barState === "placed" && bookedHere ? (
-            booked.date < todayIso() ? <><b className="state-ok">✓ Picked up</b>{fmtWeekday(booked.date)}</> : <><b className="state-ok">✓ Pickup booked</b>{slotLabel(booked)}</>
-          ) : barState === "manual" ? (
-            <><b className="state-wait">Shopping by hand</b>{Object.keys(o.order.got || {}).length} of {o.order.json?.items?.length || 0} in the cart</>
-          ) : barState === "sending" ? (
-            <><b className="state-wait">Sending to tofu…</b>You can leave this screen</>
-          ) : barState === "sent" ? (
-            <><b className="state-ok">✓ Sent to tofu</b>Tofu asks before booking. You pay in Rimi</>
-          ) : barState === "filled" ? (
-            <><b className="state-ok">✓ Cart ready</b>{o.order.result?.cartTotal ? money(o.order.result.cartTotal) : "Check out in Rimi"}</>
-          ) : barState === "approved" || barState === "filling" ? (
-            <><b className="state-wait">{barState === "filling" ? "Filling cart…" : o.order.runner?.status === "running" ? "Starting…" : "Waiting for Cowork"}</b>{state.pickup?.label ? `Pickup ${state.pickup.label}` : "Within a few hours"}</>
-          ) : o.current && o.order.status === "error" ? (
-            <><b className="state-err">Cart not filled</b>Tap to send again</>
-          ) : (
-            <><b className="tnum">{buyCount} items</b>{buyCount > 0 ? `≈ ${money(est.total)}` : "Rimi Drive"}</>
-          )}
-        </div>
-        {o.showSend ? (
-          <button className="btn tap" disabled={!o.canSend} onClick={send}>{sendWord}</button>
-        ) : barState === "filled" ? (
-          <button className="btn tap" onClick={() => { setBooking(true); panelRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>I booked it</button>
-        ) : (
-          <button className="btn tap" onClick={() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>Details</button>
-        )}
-      </div>
+      {glass}
     </>
   );
 }

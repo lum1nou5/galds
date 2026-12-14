@@ -1,11 +1,11 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useGalds } from "./useGalds.js";
 import { planWeek, swapInPlan, planIsStale } from "./lib/planner.js";
 import { shoppingRows } from "./lib/shopping.js";
 import { todayIso, fmtDay, fmtWeekday, addDays } from "./lib/week.js";
 import { weekData, weekState, withRecipes, orderActive } from "./lib/snapshot.js";
 import { applyTweaks, setTweak, resetTweak, alternativesFor, addIngredient, updateAdded, removeAdded } from "./lib/tweaks.js";
-import { weekFor, dayOf, madeInstead, updateWeekPlan, setMade } from "./lib/cooking.js";
+import { weekFor, dayOf, madeInstead, updateWeekPlan, setMade, mealsOn, recipeIn } from "./lib/cooking.js";
 import TodayCard from "./components/TodayCard.jsx";
 import FridgeCard from "./components/FridgeCard.jsx";
 import { leftoverNames } from "./lib/fridge.js";
@@ -15,7 +15,7 @@ import RimiList from "./components/RimiList.jsx";
 import Settings from "./components/Settings.jsx";
 import AddRecipe from "./components/AddRecipe.jsx";
 import FoodFromTonight from "./components/FoodFromTonight.jsx";
-import { screenMode } from "./lib/home.js";
+import { screenMode, cookingLead } from "./lib/home.js";
 import { Accordion } from "./ui.jsx";
 import { slotView, withSlot } from "./lib/slots.js";
 import { coversToday, replanFromToday } from "./lib/bridge.js";
@@ -97,6 +97,22 @@ export default function App() {
   const shownTab = tabs?.some(([k]) => k === tab) ? tab : tabs ? tabs[0][0] : "next";
   const mode = screenMode(state, today, tabs ? shownTab : "next");
   const quiet = mode === "sent" || (mode === "cooking" && shownTab !== "this");
+  // Cooking the week that's on screen: today leads, the order is one tap down.
+  const cookingNow = !!current && cookingLead(mode, { tabs: !!tabs, shownTab, currentKey: current.key });
+  const orderHere = cookingNow && rows && state.order?.weekOf === current?.weekOf;
+  const cookJob = (() => {
+    if (!cookingNow || !current) return null;
+    const day = dayOf(current.weekOf, today);
+    if (!day) return null;
+    const meals = mealsOn(current, day);
+    const done = state.made?.[today] || {};
+    const next = meals.find((m) => !done[m.meal]);
+    const openOrder = () => document.getElementById("galds-order")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!next) return { done: true, onOrder: openOrder };
+    const r = recipeIn(current.key === "cooking" ? currentData : data, next.group, next.entry.id);
+    const label = { breakfast: "Breakfast", snack: "Snack", dinner: "Dinner" }[next.meal];
+    return { done: false, label, name: r?.name || "", onMark: () => markMade(next.meal, next.entry.id), onOrder: openOrder };
+  })();
   const needsBridge = !state.bridge && !coversToday(state, today);
   // This week's food-from-tonight order planned again from tonight, around what's in the fridge.
   const replanBridge = (s) => withSlot(s, "bridge", (v) => replanFromToday(v, bridgeData, { today, leftovers: leftoverNames(v.fridge, today) }));
@@ -108,6 +124,23 @@ export default function App() {
       return { ...next, fridge: buildFridge({ items, unmatched, reserved: reservedThisWeek(next, library, today), today }) };
     });
   const markMade = (meal, id) => update((s) => ({ ...s, made: setMade(s.made, today, meal, id) }));
+  useEffect(() => {
+    let timer;
+    const onScroll = () => {
+      document.documentElement.dataset.scrolled = window.scrollY > 8 ? "true" : "false";
+      document.documentElement.dataset.scrolling = "true";
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        document.documentElement.dataset.scrolling = "false";
+      }, 180);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
   const madeOther = (meal, group, id) =>
     update((s) => {
       const week = weekFor(s, today);
@@ -235,12 +268,17 @@ export default function App() {
             {bridgeRows && <RimiList slot="bridge" state={bridgeView} rows={bridgeRows} data={library} update={updFor("bridge")} action={action} server={server} />}
             <BridgeHeader bridge={state.bridge} action={action} server={server} onReplan={() => update((s) => (s.bridge ? replanBridge(s) : s))} />
           </>
-        ) : shownTab === "this" ? (
-          <Accordion title="Rest of the week">
-            {renderGroup("blocks", current)}
-            {renderGroup("breakfasts", current)}
-            {renderGroup("snacks", current)}
-          </Accordion>
+        ) : cookingNow ? (
+          <>
+            <Accordion title="Rest of the week">
+              {renderGroup("blocks", current?.key === "cooking" ? current : null)}
+              {renderGroup("breakfasts", current?.key === "cooking" ? current : null)}
+              {renderGroup("snacks", current?.key === "cooking" ? current : null)}
+            </Accordion>
+            {orderHere && (
+              <RimiList folded cookJob={cookJob} slot="main" state={state} rows={rows} data={library} update={update} action={action} server={server} />
+            )}
+          </>
         ) : quiet ? (
           <>
             {plan && rows && <RimiList slot="main" state={state} rows={rows} data={library} update={update} action={action} server={server} />}
@@ -276,11 +314,27 @@ export default function App() {
               />
             )}
             <WeekCard state={state} data={library} update={update} onPlan={planAgain} stale={stale} action={action} server={server} />
-            {renderGroup("blocks")}
-            {renderGroup("breakfasts")}
-            {renderGroup("snacks")}
+            {plan && (
+              <Accordion title="Meals">
+                {renderGroup("blocks")}
+                {renderGroup("breakfasts")}
+                {renderGroup("snacks")}
+              </Accordion>
+            )}
             {plan && rows && <RimiList slot="main" state={state} rows={rows} data={library} update={update} action={action} server={server} />}
           </>
+        )}
+        {cookingNow && !orderHere && cookJob && (
+          <div className="glass-bar">
+            <div className="info">
+              {cookJob.done ? <><b>Today's done</b>Nothing left to cook</> : <><b>{cookJob.label}</b>{cookJob.name}</>}
+            </div>
+            {cookJob.done ? (
+              <button className="btn tap" onClick={cookJob.onOrder}>Order</button>
+            ) : (
+              <button className="btn tap" onClick={cookJob.onMark}>Mark made</button>
+            )}
+          </div>
         )}
         <div style={{ display: "grid", gap: 10, marginTop: 26 }}>
           <AddRecipe data={rawLibrary} action={action} server={server} />

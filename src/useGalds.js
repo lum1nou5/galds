@@ -135,7 +135,7 @@ export function useGalds() {
     })();
     const onVisible = () => document.visibilityState === "visible" && refresh();
     document.addEventListener("visibilitychange", onVisible);
-    const poll = setInterval(() => document.visibilityState === "visible" && refresh(), 20000);
+    const poll = setInterval(() => document.visibilityState === "visible" && refresh(), 5000);
     // While an email to tofu is in flight, look again every couple of seconds so "sending" becomes "sent".
     const mail = setInterval(() => {
       const s = stateRef.current;

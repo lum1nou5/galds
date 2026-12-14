@@ -89,7 +89,7 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: auto; }
 body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; }
@@ -99,8 +99,19 @@ input, select, textarea { font-size: 16px; } /* 16px stops iOS zooming into fiel
 .app { min-height: 100vh; padding-bottom: calc(env(safe-area-inset-bottom) + 120px); }
 .page { max-width: 640px; margin: 0 auto; padding: 0 16px; }
 
-.masthead { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: calc(env(safe-area-inset-top) + 22px) 4px 6px; }
-.title { font-family: var(--display); font-size: 40px; line-height: 1; font-weight: 800; letter-spacing: -0.035em; margin: 0; }
+.page > header {
+  position: sticky; top: 0; z-index: 15;
+  margin: 0 -16px; padding: 0 16px;
+  background: var(--canvas);
+}
+html[data-scrolled="true"] .page > header { box-shadow: 0 0.5px 0 var(--rule); }
+.masthead {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 22px) 4px 8px;
+}
+.title { font-family: var(--display); font-size: 2.5rem; line-height: 1; font-weight: 800; letter-spacing: -0.035em; margin: 0; transition: font-size 0.25s var(--ease); }
+html[data-scrolled="true"] .title { font-size: 1.35rem; }
+html[data-scrolling="true"] .glass-bar:not([data-hidden="true"]) { transform: translateY(130%); }
 .subtitle { color: var(--ink-2); font-size: 15px; line-height: 1.4; margin: 6px 4px 22px; }
 
 .status-pill {
@@ -117,14 +128,14 @@ input, select, textarea { font-size: 16px; } /* 16px stops iOS zooming into fiel
 
 /* ---------- section labels (Knog mono) ---------- */
 .label {
-  font-family: var(--mono); font-size: 11.5px; font-weight: 500; letter-spacing: 0.08em;
+  font-family: var(--sans); font-size: 0.72rem; font-weight: 650; letter-spacing: 0.06em;
   text-transform: uppercase; color: var(--ink-2);
 }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 22px 6px 10px; }
 
 .week-strip { display: grid; grid-template-columns: 16px repeat(7, 1fr); gap: 2px; padding: 12px 8px 14px; }
 .week-legend, .week-col { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 44px; }
-.week-legend { color: var(--ink-3); font-family: var(--mono); font-size: 9px; letter-spacing: 0.06em; justify-content: flex-end; padding-bottom: 2px; }
+.week-legend { color: var(--ink-3); font-family: var(--sans); font-size: 0.7rem; letter-spacing: 0.04em; text-transform: uppercase; justify-content: flex-end; padding-bottom: 2px; }
 .week-col { border-radius: 12px; padding: 4px 0; color: var(--ink); }
 .week-col[data-on="true"] { background: var(--fill); }
 .week-col[data-hand="true"] .week-day { text-decoration: underline; text-underline-offset: 3px; }
@@ -141,8 +152,10 @@ input, select, textarea { font-size: 16px; } /* 16px stops iOS zooming into fiel
 .row { padding: 12px 16px; }
 .rule { height: 0.5px; background: var(--rule); border: 0; margin: 0; }
 
-.h-meal { font-family: var(--display); font-size: 19px; line-height: 1.25; font-weight: 700; letter-spacing: -0.015em; }
-.h-sub { font-family: var(--display); font-size: 17px; line-height: 1.25; font-weight: 650; letter-spacing: -0.01em; }
+.h-meal { font-family: var(--display); font-size: 1.2rem; line-height: 1.25; font-weight: 700; letter-spacing: -0.015em; }
+.h-sub { font-family: var(--display); font-size: 1.05rem; line-height: 1.25; font-weight: 650; letter-spacing: -0.01em; }
+.method { margin: 10px 0 0; padding-left: 1.15rem; font-size: 0.95rem; line-height: 1.45; }
+.method li + li { margin-top: 6px; }
 .meta { font-size: 13px; color: var(--ink-2); line-height: 1.4; }
 .note { font-size: 12.5px; color: var(--ink-2); line-height: 1.4; }
 .tnum { font-variant-numeric: tabular-nums; }
@@ -167,7 +180,7 @@ input, select, textarea { font-size: 16px; } /* 16px stops iOS zooming into fiel
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 52px; padding: 0 22px; border-radius: 999px; width: 100%;
   background: var(--ink); color: var(--on-ink);
-  font-family: var(--mono); font-size: 13px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase;
+  font-family: var(--sans); font-size: 1rem; font-weight: 650; letter-spacing: -0.01em; text-transform: none;
   transition: transform 0.22s var(--ease), opacity 0.18s ease, background-color 0.18s ease;
 }
 .btn:disabled { background: var(--fill); color: var(--ink-3); cursor: default; }
@@ -181,7 +194,8 @@ input, select, textarea { font-size: 16px; } /* 16px stops iOS zooming into fiel
 }
 .chip-btn[data-on="true"] { background: var(--accent-soft); color: var(--accent); }
 .chip-btn.square { width: 34px; padding: 0; }
-.text-btn { position: relative; font-size: 13.5px; font-weight: 600; color: var(--accent); padding: 6px 2px; }
+.text-btn { position: relative; font-size: 0.95rem; font-weight: 600; color: var(--accent); padding: 6px 2px; }
+.text-btn.danger { color: var(--danger-ink); }
 
 /* ---------- press feedback & hit areas ---------- */
 .tap { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
@@ -262,7 +276,7 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.45; }
   transition: transform 0.4s var(--ease), opacity 0.25s ease;
 }
 .glass-bar[data-hidden="true"] { transform: translateY(140%); opacity: 0; pointer-events: none; }
-.glass-bar .btn { width: auto; min-height: 46px; padding: 0 20px; font-size: 12px; }
+.glass-bar .btn { width: auto; min-height: 46px; padding: 0 18px; font-size: 0.95rem; }
 .glass-bar .info { min-width: 0; flex: 1; font-size: 13px; line-height: 1.3; }
 .glass-bar .info b { display: block; font-size: 15px; letter-spacing: -0.01em; }
 
