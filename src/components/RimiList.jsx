@@ -64,7 +64,7 @@ function pickupText(pickup, weekOf, booked, pickupDate) {
     const advice = pickupAdvice(pickup);
     if (advice.advice === "past") return `Pickup ${dayWord(date)} · suggested time has passed`;
     if (advice.advice === "started") return `Pickup ${dayWord(date)} · book the earliest slot that still fits`;
-    return `Pickup ${pickup.label} · suggested from ${pickup.from}, you book it when you pay`;
+    return `Pickup ${pickup.label} · suggested from ${pickup.from}. Tofu asks before booking; you pay`;
   }
   return `Pickup ${pickup.label} · no suggestion (${pickup.reason})`;
 }
@@ -140,7 +140,7 @@ function OrderStatus({ o, booked, onBook }) {
   if (order.status === "sent")
     return box("ok", "check", <>
       <b>Sent to tofu</b>
-      <div>Emailed {when(order.sentAt)}. Tofu fills the cart. You book the slot and pay in <a href={RIMI_CART} target="_blank" rel="noreferrer" className="state-ok" style={{ fontWeight: 700 }}>Rimi</a>.</div>
+      <div>Emailed {when(order.sentAt)}. Tofu fills the cart and asks before reserving a slot. You pay in <a href={RIMI_CART} target="_blank" rel="noreferrer" className="state-ok" style={{ fontWeight: 700 }}>Rimi</a>.</div>
     </>);
   if (order.status === "manual") return null; // the checklist below says it all
   if (order.status === "filling") return box("wait", "clock", <><b>Filling your Rimi cart…</b><div>Cowork is adding the items now.</div></>);
@@ -364,7 +364,7 @@ export default function RimiList({ slot = "main", state, rows, data, update, act
         <p className="note" style={{ margin: 0 }}>
           {server === "online"
             ? f.via === "email"
-              ? "Sends the list to tofu. You still book the slot and pay in Rimi."
+              ? "Sends the list to tofu. Tofu asks before reserving a slot. You pay in Rimi."
               : f.via === "hand"
                 ? "You shop it yourself from a checklist."
                 : "Fills the Rimi cart. It never books a slot or pays."
@@ -449,7 +449,7 @@ export default function RimiList({ slot = "main", state, rows, data, update, act
           ) : barState === "sending" ? (
             <><b className="state-wait">Sending to tofu…</b>You can leave this screen</>
           ) : barState === "sent" ? (
-            <><b className="state-ok">✓ Sent to tofu</b>Book the pickup and pay in Rimi</>
+            <><b className="state-ok">✓ Sent to tofu</b>Tofu asks before booking. You pay in Rimi</>
           ) : barState === "filled" ? (
             <><b className="state-ok">✓ Cart ready</b>{o.order.result?.cartTotal ? money(o.order.result.cartTotal) : "Check out in Rimi"}</>
           ) : barState === "approved" || barState === "filling" ? (

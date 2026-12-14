@@ -122,7 +122,7 @@ test("a list that only changed case is the same list", () => {
   assert.equal(listsMatch("• Fresh parsley — 1 bunch\n", "• Fresh parsley — 2 bunch\n"), false);
 });
 
-test("the assistant email names packs and forbids paying, and drops a past clock time", () => {
+test("the assistant email names packs, forbids paying, and asks before reserving a slot", () => {
   const json = {
     pickup: { date: "2026-12-13", status: "book", from: "14:00", to: "18:00" },
     items: [{ name: "Chicken breast", search: "vistas fileja", product: "Rimi mini fillets 400g", packs: 1, packLabel: "400 g", need: { qty: 200, unit: "g" } }],
@@ -131,17 +131,26 @@ test("the assistant email names packs and forbids paying, and drops a past clock
   const late = new Date("2026-12-13T21:18:00Z");
   const text = buildAssistantMail({ json, now: late });
   assert.match(text, /Do not pay/);
+  assert.match(text, /Do not place the order/);
   assert.match(text, /meklesana\?query=/);
   assert.match(text, /Never press Apmaksāt/);
-  assert.match(text, /Do not reserve a pickup slot/);
+  assert.match(text, /only after lum1nou5 replies yes/);
+  assert.match(text, /14:00–18:00 is preferred/);
+  assert.match(text, /never before 12:00/);
+  assert.match(text, /Saturday night duty/);
   assert.match(text, /search "vistas fileja"/);
   assert.match(text, /buy 1 × 400 g/);
   assert.match(text, /already passed/);
-  assert.doesNotMatch(text, /14:00/);
+  assert.doesNotMatch(text, /between 14:00/);
+  assert.doesNotMatch(text, /"from":"14:00"/);
+  assert.doesNotMatch(text, /Do not reserve a pickup slot/);
   assert.match(text, /"name":"Chicken breast"/);
   const future = buildAssistantMail({ json: { ...json, pickup: { ...json.pickup, date: "2026-12-20" } }, now: late });
-  assert.match(future, /14:00–18:00/);
-  assert.match(future, /Do not reserve it/);
+  assert.match(future, /14:00 and 18:00/);
+  assert.match(future, /Ask lum1nou5 first/);
+  assert.doesNotMatch(future, /Do not reserve it/);
+  const away = buildAssistantMail({ json: { ...json, pickup: { date: "2026-12-20", status: "manual", reason: "away on Sunday" } }, now: late });
+  assert.match(away, /Do not reserve a slot this time/);
 });
 
 test("a finished email doesn't overwrite a cancel or a newer send", async () => {

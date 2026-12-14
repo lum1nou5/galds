@@ -316,23 +316,25 @@ export const listsMatch = (a, b) => typeof a === "string" && typeof b === "strin
 
 // What the shopping assistant's email contains. The JSON is the list to follow; the lines above it
 // are the same facts, one item per line, so a bot doesn't have to recover pack counts from prose.
-// The share brief stays separate (buildShareText). This never books a slot or pays.
+// The share brief stays separate (buildShareText). The app does not book or pay. The email may ask
+// the assistant to reserve one pickup slot, and only after a yes; it must not pay or place the order.
 export function buildAssistantMail({ json, now = new Date() }) {
   const pickup = json?.pickup;
   const fmtDate = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-  let pickupLine = "Do not suggest a pickup slot.";
+  let pickupLine = "No pickup window was calculated. Ask before reserving anything, and if you are unsure, do not reserve a slot.";
   let mailed = json;
   if (pickup?.status === "book") {
     const advice = now ? pickupAdvice(pickup, now) : { advice: "ok" };
     const when = fmtDate(pickup.date);
     if (advice.advice === "past" || advice.advice === "started") {
-      pickupLine = `The suggested pickup window on ${when} has already passed. Do not book a slot. Tell the household to pick the earliest one that still fits when they pay.`;
-      mailed = { ...json, pickup: { date: pickup.date, status: "manual", reason: "the suggested window has passed; the household picks a slot when they pay" } };
+      pickupLine = `The suggested window on ${when} has already passed. Ask lum1nou5, then reserve the earliest slot that still fits that day, never before 12:00. If none is left, say so and do not reserve one.`;
+      mailed = { ...json, pickup: { date: pickup.date, status: "book", reason: "suggested window has passed; earliest remaining slot, never before 12:00, only after a yes" } };
     } else {
-      pickupLine = `A pickup on ${when}, ${pickup.from}–${pickup.to}, would suit (never before 12:00). Do not reserve it. Mention one free slot in that window when you reply.`;
+      const busy = pickup.busy?.length ? ` Avoid these busy times: ${pickup.busy.join(", ")}.` : "";
+      pickupLine = `Reserve a slot on ${when} between ${pickup.from} and ${pickup.to}, never before 12:00. Ask lum1nou5 first and wait for a yes.${busy}`;
     }
   } else if (pickup?.reason) {
-    pickupLine = `Do not suggest a pickup slot (${pickup.reason}).`;
+    pickupLine = `Do not reserve a slot this time (${pickup.reason}). A Saturday night duty or being away means the household chooses the slot.`;
   }
   const line = (it) => {
     const bits = [];
@@ -351,7 +353,8 @@ export function buildAssistantMail({ json, now = new Date() }) {
   return [
     "Fill the Rimi e-veikals cart for Rimi Drive from the list below. The account is already on the right store.",
     "Search each item at https://www.rimi.lv/e-veikals/lv/meklesana?query= plus its search term, and add it with the site's add-to-cart control.",
-    "Do not pay. Do not reserve a pickup slot. Do not place the order. Never press Apmaksāt, Pasūtīt, Maksāt, or Turpināt. Stop on the cart review page, and reply with what you added, what you substituted, and what you could not find.",
+    "You may reserve one Rimi Drive pickup slot, and only after lum1nou5 replies yes. Ask first, name the slot, and wait. Do not pay. Do not place the order. Never press Apmaksāt, Pasūtīt, or Maksāt. Turpināt reserves the slot — press it only after that yes.",
+    "Slot rules: 14:00–18:00 is preferred, never before 12:00. After a Saturday night duty, or when away, do not reserve a slot. Rimi holds a reserved slot for about 45 minutes, so ask when the cart is full.",
     "No fish or seafood of any kind, including anchovies and fish sauce.",
     "Apples: Royal Gala only. Eggs: free-range only (brīvās turēšanas), never cage or barn.",
     "Buy the usual product when it is in stock. Otherwise use the search term. Buy the pack count given, or enough to cover the need, rounded up. For loose produce, buy the weight given.",
