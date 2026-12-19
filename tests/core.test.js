@@ -512,3 +512,11 @@ test("household favourites: frozen broccoli, curry powder, two cottage cheeses, 
   const json = buildListJson({ plan, cfg, rows, data, weekOf: "2026-12-07", today: "2026-12-05", pickup: null });
   assert.equal(json.items.find((i) => i.name === "Protein yoghurt or pudding").favourites.length, 6);
 });
+
+test("expanded tap targets stay on their own control", () => {
+  const css = fs.readFileSync(new URL("../src/app.css", import.meta.url), "utf8");
+  assert.match(css, /\.hit\s*\{[^}]*position:\s*relative/);
+  assert.match(css, /\.hit::after\s*\{[^}]*position:\s*absolute/);
+  assert.match(css, /\.scan-card input\[type="file"\]\s*\{[^}]*inset:\s*0/);
+  assert.match(css, /\.scan-card input\[type="file"\]\s*\{[^}]*clip:\s*auto/);
+});
