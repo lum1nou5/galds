@@ -256,6 +256,34 @@ test("booked pickup: placed order, calendar event to create, moved slot marks it
   assert.equal(sanitizeState(s).booked.from, "16:00");
 });
 
+test("beef is capped at two packs and other meat is left alone", () => {
+  const plan = { blocks: [{ id: "stuffedpeppers", days: ["Mon", "Tue", "Wed", "Thu"] }, { id: "vistas-fileja-jogurta-un-citrusa-merce", days: ["Fri", "Sat"] }], breakfasts: [], snacks: [] };
+  const cfg = Object.fromEntries(DAYS.map((d) => [d, { dinner: 2, breakfast: 0, snack: 0, note: "" }]));
+  const state = { ...defaultState(), settings: { ...defaultState().settings, staples: [] } };
+  const rows = shoppingRows({ plan, cfg, data, state, today: "2026-12-26" });
+  const beef = rows.find((r) => r.n === "Beef mince");
+  const chicken = rows.find((r) => r.n === "Chicken breast");
+  assert.equal(beef.packs, 2);
+  assert.equal(beef.buy, 800);
+  assert.equal(chicken.packs, 2);
+  assert.equal(chicken.buy, 600);
+});
+
+test("stuffed-pepper weeks buy bell peppers by piece, with a matching target weight", async () => {
+  const { buildListJson } = await import("../src/lib/shopping.js");
+  // Week of 28 Dec 2026: stuffed peppers Wed–Thu (4 pcs per 2 servings × 2) and 0.5 pc on Sunday.
+  // 8.5 pcs rounds up to 9, and 9 × 0.25 kg = 2.25 kg. The piece count is not a weight.
+  const plan = { blocks: [{ id: "stuffedpeppers", days: ["Wed", "Thu"] }, { id: "salda-kartupela-laivinas", days: ["Sun"] }], breakfasts: [], snacks: [] };
+  const cfg = Object.fromEntries(DAYS.map((d) => [d, { dinner: 2, breakfast: 0, snack: 0, note: "" }]));
+  const state = { ...defaultState(), settings: { ...defaultState().settings, staples: [] } };
+  const rows = shoppingRows({ plan, cfg, data, state, today: "2026-12-26" });
+  const pepper = buildListJson({ plan, cfg, rows, data, weekOf: "2026-12-28", today: "2026-12-26" }).items.find((i) => i.name === "Bell pepper");
+  assert.equal(pepper.need.qty, 9);
+  assert.equal(pepper.need.unit, "pcs");
+  assert.equal(pepper.targetKg, 2.25);
+  assert.notEqual(pepper.targetKg, pepper.need.qty);
+});
+
 test("loose produce counted in pieces gets a realistic target weight", async () => {
   const { buildListJson } = await import("../src/lib/shopping.js");
   const data = loadData();

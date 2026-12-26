@@ -147,6 +147,11 @@ export function shoppingRows({ plan, cfg, data, state, today }) {
     if (product?.loose && product.pieceKg && ing.u === "pcs" && row.buy > 0) row.targetKg = Math.round(row.buy * product.pieceKg * 100) / 100;
     if (product?.packQty) {
       row.packs = Math.ceil(row.buy / product.packQty - 1e-9);
+      // At most two packs of beef in one order. Other meats are unchanged.
+      if (/^beef\b/i.test(ing.n) && row.packs > 2) {
+        row.packs = 2;
+        row.buy = Math.min(row.buy, 2 * product.packQty);
+      }
       row.leftover = Math.round((row.packs * product.packQty - row.buy) * 10) / 10;
       if (typeof product.price === "number") row.cost = row.packs * product.price;
     } else if (typeof product?.price === "number") {

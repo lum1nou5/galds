@@ -10,7 +10,7 @@ import { sanitizeTweaks } from "./tweaks.js";
 
 // The whole app state is one JSON document. It lives on the Mac server (state/galds.json)
 // and is mirrored in the browser's localStorage so the app also works without the server.
-export const DEFAULT_STAPLES = ["Flour", "Sugar", "Honey"];
+export const DEFAULT_STAPLES = ["Flour", "Sugar", "Honey", "Onion", "Red onion", "Milk"];
 
 // Before a calendar sync, assume everyone is home for breakfast and dinner every day.
 export const defaultCfg = (household = 2) => {
