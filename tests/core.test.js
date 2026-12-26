@@ -58,6 +58,21 @@ test("rimi-list.txt is byte-identical to v3 when nothing is rounded, skipped or 
   assert.equal(buildListText({ plan, cfg, rows }), expected);
 });
 
+test("a 2-day batch block with 2 dinner people each day buys twice the per-2-serving recipe quantity", () => {
+  const plan = { blocks: [{ days: ["Wed", "Thu"], id: "stuffedpeppers" }], breakfasts: [], snacks: [] };
+  const cfg = Object.fromEntries(DAYS.map((d) => [d, { dinner: 2, breakfast: 0, snack: 0, note: "" }]));
+  const state = { ...defaultState(), settings: { ...defaultState().settings, staples: [] } };
+  const rows = shoppingRows({ plan, cfg, data, state, today: "2026-12-26" });
+  const recipe = data.dinners.find((r) => r.id === "stuffedpeppers");
+  const peppers = recipe.ingredients.find((i) => i.n === "Bell pepper");
+  const beef = recipe.ingredients.find((i) => i.n === "Beef mince");
+  assert.equal(recipe.batch, true);
+  assert.equal(peppers.q, 4);
+  assert.equal(beef.q, 250);
+  assert.equal(rows.find((r) => r.n === "Bell pepper").need, peppers.q * 2);
+  assert.equal(rows.find((r) => r.n === "Beef mince").need, beef.q * 2);
+});
+
 test("staples and ticked items are left off; countable units round up", () => {
   const plan = { blocks: [{ days: ["Mon"], id: "schnitzel" }], breakfasts: [], snacks: [] };
   const cfg = Object.fromEntries(DAYS.map((d) => [d, { dinner: d === "Mon" ? 3 : 0, breakfast: 0, snack: 0 }]));
