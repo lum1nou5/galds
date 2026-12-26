@@ -22,6 +22,7 @@ Fill the Rimi online grocery cart from the shopping list and suggest a Rimi Driv
 - **Protein yoghurts/puddings:** flavoured ones only, never plain/natural, and all different (see `variety`).
 - **Parmesan:** Džiugas hard cheese 100 g is the accepted cheaper substitute.
 - **Chicken breast:** Rimi mini fillets (400 g) are an accepted substitute.
+- **Cottage cheese:** 0.5% (`vājpiena biezpiens 0,5%`) is the daily cheese. 9% (`biezpiens 9%`) is only for cottage cheese pancakes. Buy each line as written. Never fill a 0.5% line, or a plain "biezpiens" search, with the 9% cheese.
 
 ## Inputs
 
@@ -152,6 +153,8 @@ Summa apmaksai 73,93 €
 | Cucumber | gurķi |
 | Apples (Royal Gala only) | āboli royal gala |
 | Greek yogurt | grieķu jogurts |
+| Cottage cheese 0.5% (biezpiens) | vājpiena biezpiens 0,5% |
+| Cottage cheese 9% (biezpiens) | biezpiens 9% |
 | Drinking yogurt pouch | dzeramais jogurts paciņā |
 | Curd snack bar (kārums) | kārums biezpiena sieriņš |
 | Lime | laims |
@@ -166,7 +169,7 @@ For anything not in the glossary, translate to Latvian before searching; fall ba
 
 ## Edge cases
 
-- **Out of stock:** pick the closest same-category substitute (different brand, nearest size). Log it under Substituted.
+- **Out of stock:** pick the closest same-category substitute (different brand, nearest size). Log it under Substituted. Cottage cheese is the exception: 0.5% and 9% are different products, and one must not replace the other.
 - **Item is a staple** (salt, pepper, oil noted as "assumed at home" on the list footer): skip unless explicitly listed.
 - **Ambiguous item** ("pasta" with no shape): choose a common default (penne or spaghetti) and log the choice.
 - **Price shock:** if any single item exceeds €15, don't add it — flag it for human decision.

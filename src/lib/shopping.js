@@ -86,6 +86,28 @@ function withExtras(items, settings, cfg, products) {
   return out;
 }
 
+const DAILY_COTTAGE = "Cottage cheese 0.5% (biezpiens)";
+const GENERIC_COTTAGE = /^cottage cheese(?:\s*\(biezpiens\))?$/i;
+
+// Daily cottage cheese is the 0.5% one. A leftover generic name must not land on the 9% pancake mapping.
+function withDailyCottageCheese(items, products) {
+  const product = products[DAILY_COTTAGE];
+  if (!product) return items;
+  const out = [];
+  for (const ing of items) {
+    const item = GENERIC_COTTAGE.test(String(ing.n || "").trim()) ? { ...ing, n: DAILY_COTTAGE, key: ingKey({ ...ing, n: DAILY_COTTAGE }) } : ing;
+    const row = out.find((i) => i.key.toLowerCase() === item.key.toLowerCase());
+    if (!row) out.push({ ...item });
+    else row.q += item.q || 0;
+  }
+  if (!out.some((i) => i.n === DAILY_COTTAGE)) {
+    // Receipts usually show one 180 g pack of 0.5% even when no daily recipe is planned.
+    const q = product.packQty || 180;
+    out.push({ n: DAILY_COTTAGE, q, u: "g", c: "Dairy & eggs", key: `${DAILY_COTTAGE}__g`, extra: true });
+  }
+  return out;
+}
+
 // One-off additions to this week's order (usual buys from the receipts, state.adds), merged like the extras.
 // Something no recipe knows keeps the receipt's product name and last price (`p`, `price`).
 function withAdds(items, adds, products) {
@@ -122,7 +144,7 @@ const productByName = (products, n) => {
 export function shoppingRows({ plan, cfg, data, state, today }) {
   const { settings, have = {}, pantry = {} } = state;
   const products = data.products || {};
-  return withAdds(withExtras(aggregate(plan, cfg, data), settings, cfg, products), state.adds?.[state.weekOf], products).map((ing) => {
+  return withAdds(withDailyCottageCheese(withExtras(aggregate(plan, cfg, data), settings, cfg, products), products), state.adds?.[state.weekOf], products).map((ing) => {
     const need = roundNeed(ing.q, ing.u);
     const product = products[ing.n] || productByName(products, ing.n) || addedProduct(ing);
     const row = { ...ing, need, buy: need, product, staple: false, have: false, haveReason: null, pantryQty: undefined, fridgeQty: undefined };

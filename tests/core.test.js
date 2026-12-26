@@ -50,7 +50,12 @@ test("rimi-list.txt is byte-identical to v3 when nothing is rounded, skipped or 
   const cfg = Object.fromEntries(DAYS.map((d) => [d, { dinner: 2, breakfast: 2, snack: 0 }]));
   const state = { ...defaultState(), settings: { ...defaultState().settings, staples: [] } };
   const rows = shoppingRows({ plan, cfg, data, state, today: "2026-10-19" });
-  assert.equal(buildListText({ plan, cfg, rows }), originalListText(plan, v1cfg, data.dinners, data.breakfasts));
+  // Daily 0.5% cottage cheese is a household line, not a recipe line. The bullet template is unchanged.
+  const expected = originalListText(plan, v1cfg, data.dinners, data.breakfasts).replace(
+    "DAIRY & EGGS\n",
+    "DAIRY & EGGS\n• Cottage cheese 0.5% (biezpiens) — 180 g\n",
+  );
+  assert.equal(buildListText({ plan, cfg, rows }), expected);
 });
 
 test("staples and ticked items are left off; countable units round up", () => {
@@ -522,6 +527,37 @@ test("assistant by email: an emailed order is 'sent' and carries the brief; book
   assert.equal(sent.order.status, "sent");
   assert.equal(markBooked(sent, { from: "14:00", to: "16:00", source: "rimi" }).order.status, "placed");
   assert.deepEqual(sanitizeState({ ...defaultState(), settings: { assistant: { via: "email", email: "" } } }).settings.assistant, { via: "claude", email: "" });
+});
+
+test("cottage cheese: 0.5% for daily use, 9% only when pancakes are planned", () => {
+  const cfg = Object.fromEntries(DAYS.map((d) => [d, { dinner: 2, breakfast: 2, snack: 0, note: "" }]));
+  const state = { ...defaultState(), settings: { ...defaultState().settings, staples: [] } };
+  const pancakes = { blocks: [], breakfasts: [{ id: "biezpiens_pancakes", days: ["Mon", "Thu", "Sun"] }], snacks: [] };
+  const pancakeRows = shoppingRows({ plan: pancakes, cfg, data, state, today: "2026-12-26" });
+  const daily = pancakeRows.find((r) => r.n === "Cottage cheese 0.5% (biezpiens)");
+  const rich = pancakeRows.find((r) => r.n === "Cottage cheese 9% (biezpiens)");
+  assert.equal(daily.buy, 180);
+  assert.equal(daily.packs, 1);
+  assert.equal(daily.product.lv, "vājpiena biezpiens 0,5%");
+  assert.equal(rich.buy, 750);
+  assert.equal(rich.packs, 5);
+  assert.equal(rich.product.lv, "biezpiens 9%");
+
+  const savory = { blocks: [{ days: ["Mon"], id: "biezpienslasagne" }], breakfasts: [{ id: "biezpiens_savory", days: ["Tue"] }], snacks: [] };
+  const savoryRows = shoppingRows({ plan: savory, cfg, data, state, today: "2026-12-26" });
+  assert.equal(savoryRows.find((r) => r.n === "Cottage cheese 0.5% (biezpiens)").buy, 550);
+  assert.equal(savoryRows.find((r) => r.n === "Cottage cheese 9% (biezpiens)"), undefined);
+
+  const generic = {
+    products: data.products,
+    dinners: [{ id: "old", ingredients: [{ n: "Cottage cheese (biezpiens)", q: 600, u: "g", c: "Dairy & eggs" }] }],
+    breakfasts: [],
+    snacks: [],
+  };
+  const genericRows = shoppingRows({ plan: { blocks: [{ days: ["Mon"], id: "old" }], breakfasts: [], snacks: [] }, cfg, data: generic, state, today: "2026-12-26" });
+  assert.equal(genericRows.find((r) => r.n === "Cottage cheese 0.5% (biezpiens)").buy, 600);
+  assert.equal(genericRows.find((r) => r.n === "Cottage cheese 9% (biezpiens)"), undefined);
+  assert.equal(genericRows.find((r) => r.n === "Cottage cheese (biezpiens)"), undefined);
 });
 
 test("household favourites: frozen broccoli, curry powder, two cottage cheeses, the snack basket", async () => {
