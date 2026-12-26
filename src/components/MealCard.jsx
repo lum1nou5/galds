@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { fmtQty } from "../lib/constants.js";
-import { portions, multFor, recipeCost, planDaysLabel } from "../lib/shopping.js";
+import { mealPortions, mealMult, recipeCost, planDaysLabel } from "../lib/shopping.js";
 import { Collapse, Icon, money, downloadText, useAfterFirstRender, useFlash } from "../ui.jsx";
 import { emojiFor } from "../lib/emoji.js";
 import { ingKey } from "../lib/constants.js";
@@ -173,8 +173,8 @@ export default function MealCard({ group, entry, recipe: r, base, tweaks, cfg, p
   const meal = MEAL_OF[group];
   const dinner = group === "blocks";
   const multi = dinner && entry.days.length > 1;
-  const n = portions(entry.days, cfg, meal);
-  const mult = multFor(entry.days, cfg, meal);
+  const n = mealPortions(entry, cfg, meal, r);
+  const mult = mealMult(entry, cfg, meal, r);
   const perDay = entry.days.map((d) => `${d} ×${cfg[d][meal]}`).join(" · ");
   const cost = recipeCost(r, products);
   const label = `${n} portions${multi ? ` over ${entry.days.length} days` : ""}`;

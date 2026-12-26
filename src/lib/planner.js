@@ -103,7 +103,11 @@ function pickFrom(pool, used, ctx, rng, scale = 1) {
 }
 
 // Servings / 2 for a dinner block (recipes are per 2 servings); two people a day when there's no day config.
-const blockScale = (days, cfg) => days.reduce((n, d) => n + (cfg?.[d]?.dinner ?? 2), 0) / 2;
+// A multi-day block is one batch cook, so it scales by the largest day rather than by every day.
+const blockScale = (days, cfg) => {
+  if (days.length > 1) return Math.max(...days.map((d) => cfg?.[d]?.dinner ?? 2)) / 2;
+  return (cfg?.[days[0]]?.dinner ?? 2) / 2;
+};
 
 const ctxFor = ({ ratings = {}, history = [], filters, diet, leftovers = [], products = {} }) => ({
   ratings,
