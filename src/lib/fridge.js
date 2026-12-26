@@ -44,9 +44,7 @@ export function reservedThisWeek(state, library, today) {
       const when = k === 0 ? (meal === "dinner" ? "tonight" : "today") : day;
       if (group === "blocks") {
         if (entry.days[0] !== day) return;
-        const portions = r.batch && entry.days.length > 1
-          ? Math.max(...entry.days.map((d) => week.cfg[d]?.dinner || 0))
-          : entry.days.reduce((n, d) => n + (week.cfg[d]?.dinner || 0), 0);
+        const portions = entry.days.reduce((n, d) => n + (week.cfg[d]?.dinner || 0), 0);
         add(r, portions / 2, `${r.name} ${when}`);
       } else {
         add(r, (week.cfg[day]?.[meal] || 0) / 2, `${r.name} ${when}`);

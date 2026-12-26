@@ -13,22 +13,6 @@ const LIB_OF = { blocks: "dinners", breakfasts: "breakfasts", snacks: "snacks" }
 export const portions = (days, cfg, meal) => days.reduce((s, d) => s + cfg[d][meal], 0);
 export const multFor = (days, cfg, meal) => portions(days, cfg, meal) / 2;
 
-// A batch dinner is cooked once and eaten across its days. Buy that recipe once, scaled by the
-// largest day's people. Other meals still scale by people / 2 for each day.
-export function mealMult(entry, cfg, meal, recipe) {
-  if (meal === "dinner" && recipe?.batch && entry.days.length > 1) {
-    return Math.max(...entry.days.map((d) => cfg[d]?.dinner || 0)) / 2;
-  }
-  return multFor(entry.days, cfg, meal);
-}
-
-export function mealPortions(entry, cfg, meal, recipe) {
-  if (meal === "dinner" && recipe?.batch && entry.days.length > 1) {
-    return Math.max(...entry.days.map((d) => cfg[d]?.dinner || 0));
-  }
-  return portions(entry.days, cfg, meal);
-}
-
 // Product map spelling when a name differs only by case ("fresh parsley" → "Fresh parsley").
 export function canonicalName(n, products = {}) {
   const raw = String(n ?? "").trim();
@@ -59,7 +43,7 @@ export function aggregate(plan, cfg, data) {
     (plan[group] || []).forEach((b) => {
       const r = (data[LIB_OF[group]] || []).find((x) => x.id === b.id);
       if (!r) return;
-      const mult = mealMult(b, cfg, MEAL_OF[group], r);
+      const mult = multFor(b.days, cfg, MEAL_OF[group]);
       r.ingredients.forEach((ing) => mergeAgg(agg, ing, mult, products));
     });
   }

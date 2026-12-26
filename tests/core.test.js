@@ -6,56 +6,56 @@ import { cfgFromCalendars } from "../src/lib/roster.js";
 import { planWeek, swapInPlan } from "../src/lib/planner.js";
 import { shoppingRows, buildListText, pantryAfterOrder, toBuy } from "../src/lib/shopping.js";
 import { defaultState, sanitizeState } from "../src/lib/state.js";
-import { DAYS } from "../src/lib/constants.js";
+import { DAYS, CAT_ORDER, fmtQty } from "../src/lib/constants.js";
 
 const data = loadData();
 const fixture = (f) => JSON.parse(fs.readFileSync(new URL(`./fixtures/${f}`, import.meta.url), "utf8"));
 const seeded = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
-test("rimi-list.txt keeps the v3 line template; a batch dinner is bought once", () => {
+// The original v3 buildListText, verbatim apart from taking its inputs as arguments.
+function originalListText(plan, cfg, DINNERS, BREAKFASTS) {
+  const blockMult = (days) => days.reduce((s, d) => s + cfg[d].people, 0) / 2;
+  const blockPortions = (days) => days.reduce((s, d) => s + cfg[d].people, 0);
+  const agg = {};
+  const add = (ing, mult) => {
+    const key = `${ing.n}__${ing.u}`;
+    if (!agg[key]) agg[key] = { ...ing, q: 0 };
+    agg[key].q += ing.q * mult;
+  };
+  plan.blocks.forEach((b) => DINNERS.find((x) => x.id === b.id).ingredients.forEach((ing) => add(ing, blockMult(b.days))));
+  plan.breakfasts.forEach((b) => BREAKFASTS.find((x) => x.id === b.id).ingredients.forEach((ing) => add(ing, blockMult(b.days))));
+  const shoppingList = {};
+  Object.values(agg).forEach((ing) => (shoppingList[ing.c] = shoppingList[ing.c] || []).push(ing));
+  Object.values(shoppingList).forEach((arr) => arr.sort((a, b) => a.n.localeCompare(b.n)));
+  const totalDinnerPortions = plan.blocks.reduce((s, b) => s + blockPortions(b.days), 0);
+  const totalBfPortions = plan.breakfasts.reduce((s, b) => s + blockPortions(b.days), 0);
+  const lines = [
+    `Rimi list — ${plan.blocks.reduce((s, b) => s + b.days.length, 0)} dinner days (${plan.blocks.length} cooking sessions, ${totalDinnerPortions} portions)` +
+      (plan.breakfasts.length ? `, ${plan.breakfasts.reduce((s, b) => s + b.days.length, 0)} breakfast days (${totalBfPortions} portions)` : ""),
+    "Portions vary by day — quantities already account for it.",
+    "",
+  ];
+  CAT_ORDER.filter((c) => shoppingList[c]).forEach((c) => {
+    lines.push(c.toUpperCase());
+    shoppingList[c].forEach((i) => lines.push(`• ${i.n} — ${fmtQty(i.q)} ${i.u}`));
+    lines.push("");
+  });
+  lines.push("Staples like salt, pepper and oil are assumed at home.");
+  return lines.join("\n");
+}
+
+test("rimi-list.txt is byte-identical to v3 when nothing is rounded, skipped or stocked", () => {
   const plan = { blocks: [{ days: ["Mon", "Tue"], id: "chili" }, { days: ["Wed"], id: "bolognese" }, { days: ["Thu"], id: "frittata" }], breakfasts: [{ id: "greekyogurt", days: ["Mon", "Sat"] }], snacks: [] };
+  const v1cfg = Object.fromEntries(DAYS.map((d) => [d, { people: 2 }]));
   const cfg = Object.fromEntries(DAYS.map((d) => [d, { dinner: 2, breakfast: 2, snack: 0 }]));
   const state = { ...defaultState(), settings: { ...defaultState().settings, staples: [] } };
   const rows = shoppingRows({ plan, cfg, data, state, today: "2026-10-19" });
-  const text = buildListText({ plan, cfg, rows });
-  // Chili is a Mon–Tue batch, so its recipe is bought once. Other lines keep the v3 bullet template.
-  assert.equal(text, [
-    "Rimi list — 4 dinner days (3 cooking sessions, 8 portions), 2 breakfast days (4 portions)",
-    "Portions vary by day — quantities already account for it.",
-    "",
-    "PRODUCE",
-    "• Apple — 2 pcs",
-    "• Carrots — 150 g",
-    "• Celery — 1 stalks",
-    "• Courgette — 1 pcs",
-    "• Fresh dill — 1 bunch",
-    "• Garlic — 2 cloves",
-    "• Onion — 3 pcs",
-    "• Potatoes — 350 g",
-    "",
-    "MEAT & POULTRY",
-    "• Beef mince — 500 g",
-    "",
-    "DAIRY & EGGS",
-    "• Cottage cheese 0.5% (biezpiens) — 180 g",
-    "• Eggs — 4 pcs",
-    "• Grated cheese — 60 g",
-    "• Greek yogurt — 600 g",
-    "• Parmesan — 30 g",
-    "",
-    "PANTRY",
-    "• Canned tomatoes — 800 g",
-    "• Chili powder — 2 tsp",
-    "• Honey — 2 tbsp",
-    "• Kidney beans — 400 g",
-    "• Mixed nuts — 60 g",
-    "• Rice — 140 g",
-    "• Tagliatelle — 160 g",
-    "• Tomato paste — 2 tbsp",
-    "",
-    "Staples like salt, pepper and oil are assumed at home.",
-  ].join("\n"));
-  assert.match(text, /^• Beef mince — 500 g$/m);
+  // Daily 0.5% cottage cheese is a household line, not a recipe line. The bullet template is unchanged.
+  const expected = originalListText(plan, v1cfg, data.dinners, data.breakfasts).replace(
+    "DAIRY & EGGS\n",
+    "DAIRY & EGGS\n• Cottage cheese 0.5% (biezpiens) — 180 g\n",
+  );
+  assert.equal(buildListText({ plan, cfg, rows }), expected);
 });
 
 test("staples and ticked items are left off; countable units round up", () => {
@@ -263,30 +263,29 @@ test("booked pickup: placed order, calendar event to create, moved slot marks it
 
 test("beef is capped at two packs and other meat is left alone", () => {
   const plan = { blocks: [{ id: "stuffedpeppers", days: ["Mon", "Tue", "Wed", "Thu"] }, { id: "vistas-fileja-jogurta-un-citrusa-merce", days: ["Fri", "Sat"] }], breakfasts: [], snacks: [] };
-  // Eight people makes one stuffed-pepper cook need 1000 g, which the cap still holds at two packs.
-  const cfg = Object.fromEntries(DAYS.map((d) => [d, { dinner: 8, breakfast: 0, snack: 0, note: "" }]));
+  const cfg = Object.fromEntries(DAYS.map((d) => [d, { dinner: 2, breakfast: 0, snack: 0, note: "" }]));
   const state = { ...defaultState(), settings: { ...defaultState().settings, staples: [] } };
   const rows = shoppingRows({ plan, cfg, data, state, today: "2026-12-26" });
   const beef = rows.find((r) => r.n === "Beef mince");
   const chicken = rows.find((r) => r.n === "Chicken breast");
   assert.equal(beef.packs, 2);
   assert.equal(beef.buy, 800);
-  assert.equal(chicken.packs, 3);
-  assert.equal(chicken.buy, 1200);
+  assert.equal(chicken.packs, 2);
+  assert.equal(chicken.buy, 600);
 });
 
 test("stuffed-pepper weeks buy bell peppers by piece, with a matching target weight", async () => {
   const { buildListJson } = await import("../src/lib/shopping.js");
-  // Week of 28 Dec 2026: stuffed peppers are one Wed–Thu batch (4 pcs for 2 people) plus 0.5 pc on Sunday.
-  // 4.5 pcs rounds up to 5, and 5 × 0.25 kg = 1.25 kg. The piece count is not a weight.
+  // Week of 28 Dec 2026: stuffed peppers Wed–Thu (4 pcs per 2 servings × 2) and 0.5 pc on Sunday.
+  // 8.5 pcs rounds up to 9, and 9 × 0.25 kg = 2.25 kg. The piece count is not a weight.
   const plan = { blocks: [{ id: "stuffedpeppers", days: ["Wed", "Thu"] }, { id: "salda-kartupela-laivinas", days: ["Sun"] }], breakfasts: [], snacks: [] };
   const cfg = Object.fromEntries(DAYS.map((d) => [d, { dinner: 2, breakfast: 0, snack: 0, note: "" }]));
   const state = { ...defaultState(), settings: { ...defaultState().settings, staples: [] } };
   const rows = shoppingRows({ plan, cfg, data, state, today: "2026-12-26" });
   const pepper = buildListJson({ plan, cfg, rows, data, weekOf: "2026-12-28", today: "2026-12-26" }).items.find((i) => i.name === "Bell pepper");
-  assert.equal(pepper.need.qty, 5);
+  assert.equal(pepper.need.qty, 9);
   assert.equal(pepper.need.unit, "pcs");
-  assert.equal(pepper.targetKg, 1.25);
+  assert.equal(pepper.targetKg, 2.25);
   assert.notEqual(pepper.targetKg, pepper.need.qty);
 });
 
@@ -298,8 +297,8 @@ test("loose produce counted in pieces gets a realistic target weight", async () 
   const state = { ...defaultState(), settings: { ...defaultState().settings, staples: [] } };
   const rows = shoppingRows({ plan, cfg, data, state, today: "2026-10-19" });
   const pepper = buildListJson({ plan, cfg, rows, data, weekOf: "2026-10-26", today: "2026-10-19" }).items.find((i) => i.name === "Bell pepper");
-  assert.equal(pepper.need.qty, 2);
-  assert.equal(pepper.targetKg, 0.5);
+  assert.equal(pepper.need.qty, 3);
+  assert.equal(pepper.targetKg, 0.75);
 });
 
 test("diet: avoided and pilot-only ingredients, vegetarian minimum, weekly extras", async () => {
