@@ -167,9 +167,9 @@ test("an email that never left is not titled as a failed cart", () => {
 });
 
 test("cooking leads with today, and the next-week tab stays the list", () => {
-  assert.equal(cookingLead("cooking", { tabs: false, currentKey: "main" }), true);
-  assert.equal(cookingLead("cooking", { tabs: true, shownTab: "this", currentKey: "cooking" }), true);
-  assert.equal(cookingLead("cooking", { tabs: true, shownTab: "next", currentKey: "cooking" }), false);
+  assert.equal(cookingLead("cooking", { tabs: false }), true);
+  assert.equal(cookingLead("cooking", { tabs: true, shownTab: "this" }), true);
+  assert.equal(cookingLead("cooking", { tabs: true, shownTab: "next" }), false);
   assert.equal(cookingLead("planning", { tabs: false }), false);
   assert.equal(cookingLead("sent", { tabs: false }), false);
 });

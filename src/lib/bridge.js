@@ -64,6 +64,9 @@ export function coversToday(state, today) {
   const b = state.bridge;
   if (b && isActive(b.order) && b.range && b.range.from <= addDays(today, 1) && today <= b.range.to) return "bridge";
   if (state.weekOf === monday && orderActive(state) && state.order.status !== "error") return "main";
+  // Next week may already be on screen while this week's sent order is still being cooked.
+  if (state.order?.weekOf === monday && isActive(state.order) && state.order.status !== "error") return "main";
+  if (state.cooking?.weekOf === monday && state.cooking.plan) return "cooking";
   if ((state.history || []).some((h) => h.weekOf === monday)) return "history";
   return null;
 }

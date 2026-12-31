@@ -115,6 +115,17 @@ test("a second bridge can't replace one already sent; shop-by-hand ticks", () =>
   assert.deepEqual(s.bridge.order.got, { [name]: true });
 });
 
+test("coversToday: a cooking week still counts after next week is on screen", () => {
+  const cooking = {
+    ...base(),
+    weekOf: "2026-12-07",
+    order: { status: "placed", weekOf: "2026-11-30" },
+    cooking: { weekOf: "2026-11-30", cfg: {}, plan: { blocks: [], breakfasts: [], snacks: [] } },
+    history: [],
+  };
+  assert.equal(coversToday(cooking, THU), "main");
+});
+
 test("coversToday: bridge, regular order, or nothing", () => {
   const s = base();
   assert.equal(coversToday(s, THU), null);

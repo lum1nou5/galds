@@ -398,6 +398,46 @@ test("cooking week: planning ahead keeps it, made-instead swaps days, groceries 
   assert.equal(madeInstead(plan, "blocks", "Wed", "curry"), plan);
 });
 
+test("Thursday 31 Dec can start next week without dropping the cooking week or its order", async () => {
+  const { nextPickupSunday, defaultWeekOf } = await import("../src/lib/week.js");
+  const { beginNextWeek, weekFor } = await import("../src/lib/cooking.js");
+  const { weekSwitchTabs, cookingLead, homeMode, screenMode } = await import("../src/lib/home.js");
+  const thu = new Date("2026-12-31T12:00:00+02:00");
+  assert.equal(nextPickupSunday(thu), "2027-01-03");
+  assert.equal(defaultWeekOf(thu), "2027-01-04");
+
+  const data = loadData();
+  const cfg = Object.fromEntries(DAYS.map((d) => [d, { dinner: 2, breakfast: 2, snack: 0, note: "" }]));
+  const plan = {
+    blocks: [{ days: ["Mon", "Tue"], id: "meatballs" }, { days: ["Wed"], id: "traybake" }, { days: ["Thu"], id: "frittata" }, { days: ["Fri", "Sat"], id: "curry" }, { days: ["Sun"], id: "quesadilla" }],
+    breakfasts: [{ id: "omelette", days: ["Mon", "Thu"] }],
+    snacks: [],
+  };
+  const order = { status: "placed", weekOf: "2026-12-28", recipes: { dinners: [], breakfasts: [], snacks: [] } };
+  const s = { ...defaultState(), weekOf: "2026-12-28", cfg, plan, order };
+
+  // The cooking screen used to hide the week switch until next week was already planned.
+  assert.equal(homeMode(s, "2026-12-31"), "cooking");
+  assert.equal(weekFor(s, "2026-12-31").key, "main");
+  const { coversToday } = await import("../src/lib/bridge.js");
+  assert.equal(coversToday(s, "2026-12-31"), "main");
+  assert.deepEqual(weekSwitchTabs(s, "2026-12-31"), [["this", "This week"], ["next", "Next week · 4 Jan"]]);
+  assert.equal(cookingLead("cooking", { tabs: true, shownTab: "next" }), false);
+  assert.equal(screenMode(s, "2026-12-31", "next"), "cooking");
+
+  const moved = beginNextWeek(s, data, "2026-12-31");
+  assert.equal(moved.weekOf, "2027-01-04");
+  assert.equal(moved.cooking.weekOf, "2026-12-28");
+  assert.deepEqual(moved.cooking.plan, plan);
+  assert.equal(moved.order.status, "placed");
+  assert.equal(moved.order.weekOf, "2026-12-28");
+  assert.equal(weekFor(moved, "2026-12-31").key, "cooking");
+  assert.equal(coversToday(moved, "2026-12-31"), "main");
+  assert.equal(homeMode(moved, "2026-12-31"), "planning");
+  assert.equal(screenMode(moved, "2026-12-31", "next"), "planning");
+  assert.deepEqual(weekSwitchTabs(moved, "2026-12-31"), [["this", "This week"], ["next", "Next week · 4 Jan"]]);
+});
+
 test("fridge leftovers come off next week's list, minus what this week still needs", async () => {
   const { buildFridge, reservedThisWeek, fridgeStock } = await import("../src/lib/fridge.js");
   const data = loadData();

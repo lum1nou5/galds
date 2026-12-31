@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useGalds } from "./useGalds.js";
 import { planWeek, swapInPlan, planIsStale } from "./lib/planner.js";
 import { shoppingRows } from "./lib/shopping.js";
-import { todayIso, fmtDay, fmtWeekday, addDays } from "./lib/week.js";
+import { todayIso, fmtWeekday, addDays } from "./lib/week.js";
+import { defaultCfg } from "./lib/state.js";
 import { weekData, weekState, withRecipes, orderActive } from "./lib/snapshot.js";
 import { applyTweaks, setTweak, resetTweak, alternativesFor, addIngredient, updateAdded, removeAdded } from "./lib/tweaks.js";
-import { weekFor, dayOf, madeInstead, updateWeekPlan, setMade, mealsOn, recipeIn } from "./lib/cooking.js";
+import { weekFor, dayOf, madeInstead, updateWeekPlan, setMade, mealsOn, recipeIn, beginNextWeek } from "./lib/cooking.js";
 import TodayCard from "./components/TodayCard.jsx";
 import FridgeCard from "./components/FridgeCard.jsx";
 import { leftoverNames } from "./lib/fridge.js";
@@ -15,7 +16,7 @@ import RimiList from "./components/RimiList.jsx";
 import Settings from "./components/Settings.jsx";
 import AddRecipe from "./components/AddRecipe.jsx";
 import FoodFromTonight from "./components/FoodFromTonight.jsx";
-import { screenMode, cookingLead } from "./lib/home.js";
+import { screenMode, cookingLead, weekSwitchTabs } from "./lib/home.js";
 import { Accordion } from "./ui.jsx";
 import { slotView, withSlot } from "./lib/slots.js";
 import { coversToday, replanFromToday } from "./lib/bridge.js";
@@ -89,16 +90,23 @@ export default function App() {
   const currentData = current?.key === "cooking" ? cookingData : current?.key === "bridge" ? bridgeData : data;
   const [tab, setTab] = useState(state.bridge ? "bridge" : "this");
   // Tabs: the bridging order and the regular week, or the week being cooked and the next one.
-  const tabs = state.bridge
-    ? [["bridge", `This week · ${fmtWeekday(state.bridge.range.from).slice(0, 3)}–${fmtWeekday(state.bridge.range.to).slice(0, 3)}`], ["next", state.weekOf > state.bridge.weekOf ? `Next week · ${fmtDay(state.weekOf)}` : `Week of ${fmtDay(state.weekOf)}`]]
-    : current?.key === "cooking"
-      ? [["this", "This week"], ["next", `Next week · ${fmtDay(state.weekOf)}`]]
-      : null;
+  // A cooking week whose next week is not planned yet still gets the switch, so Thursday can start next week.
+  const tabs = weekSwitchTabs(state, today);
   const shownTab = tabs?.some(([k]) => k === tab) ? tab : tabs ? tabs[0][0] : "next";
   const mode = screenMode(state, today, tabs ? shownTab : "next");
   const quiet = mode === "sent" || (mode === "cooking" && shownTab !== "this");
   // Cooking the week that's on screen: today leads, the order is one tap down.
-  const cookingNow = !!current && cookingLead(mode, { tabs: !!tabs, shownTab, currentKey: current.key });
+  const cookingNow = !!current && cookingLead(mode, { tabs: !!tabs, shownTab });
+  const openWeekTab = (k) => {
+    if (k === "next" && current?.key === "main") {
+      update((s) => {
+        const moved = beginNextWeek(s, library, today);
+        if (moved === s) return s;
+        return { ...moved, calendarSyncedAt: null, cfg: defaultCfg(s.settings.household), plan: null, locks: {}, have: {}, pickupDate: null, range: null };
+      });
+    }
+    setTab(k);
+  };
   const orderHere = cookingNow && rows && state.order?.weekOf === current?.weekOf;
   const cookJob = (() => {
     if (!cookingNow || !current) return null;
@@ -244,7 +252,7 @@ export default function App() {
         {tabs && (
           <div className="seg" role="tablist" aria-label="Week">
             {tabs.map(([k, label]) => (
-              <button key={k} role="tab" className="tap" aria-selected={shownTab === k} onClick={() => setTab(k)}>{label}</button>
+              <button key={k} role="tab" className="tap" aria-selected={shownTab === k} onClick={() => openWeekTab(k)}>{label}</button>
             ))}
           </div>
         )}
@@ -255,7 +263,7 @@ export default function App() {
           </div>
         )}
 
-        {current && (!tabs || shownTab === (current.key === "main" ? "next" : current.key === "cooking" ? "this" : "bridge")) && (
+        {current && (!tabs || shownTab === "this" || shownTab === "bridge" || (shownTab === "next" && current.key === "main")) && (
           <TodayCard week={current} data={currentData} made={state.made} date={today} onMade={markMade} onInstead={madeOther} />
         )}
 

@@ -33,6 +33,17 @@ export function changeWeek(state, data, weekOf, today = todayIso()) {
   return { ...state, weekOf, cooking };
 }
 
+// The Monday after the week on screen. Used when this week is still being cooked
+// and next week has not been split off yet.
+export const nextWeekOf = (weekOf) => addDays(weekOf, 7);
+
+// Start planning the following week. The week being cooked stays in state.cooking,
+// and a sent order for that week stays on state.order.
+export function beginNextWeek(state, data, today = todayIso()) {
+  if (!state?.weekOf || !state.plan || weekOver(state.weekOf, today) || !dayOf(state.weekOf, today)) return state;
+  return changeWeek(state, data, nextWeekOf(state.weekOf), today);
+}
+
 // The week that contains `date`: a bridging "food from tonight" order covering it, the main plan or the kept cooking week.
 export function weekFor(state, date = todayIso()) {
   const b = state.bridge;
